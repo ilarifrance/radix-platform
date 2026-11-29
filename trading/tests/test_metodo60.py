@@ -208,6 +208,26 @@ def test_step_ignores_todays_partial_bar_and_defers_the_report_until_the_close()
     assert not m60.week_closed(early) and not m60.week_closed(early - pd.Timedelta(days=1, hours=-10))
 
 
+def test_weekly_report_is_recorded_only_when_telegram_took_it():
+    # 28/11/2026: daily partito in un risveglio senza rete, alerts.send ha restituito False e la W48 era segnata come inviata
+    start = "2025-01-01"
+    rows = _flat(202) + [(101, 103, 100.5, 100.6)]
+    st = _store(rows, start)
+    last = pd.bdate_range(start, periods=len(rows))[-1]
+    saturday = datetime(last.year, last.month, last.day, 3, 5, tzinfo=timezone.utc) + pd.Timedelta(days=1)
+    week = saturday.strftime("%G-W%V")
+    failed = []
+    out = m60.step(st, saturday, send=lambda text: failed.append(text) or False)
+    assert out["riepilogo"] and len(failed) == 2                              # segnale + riepilogo tentati
+    assert st.conn.execute("SELECT COUNT(*) FROM m60_reports").fetchone() == (0,)
+    # il giro dopo (domenica, rete tornata) lo rimanda e solo allora lo segna
+    sent = []
+    out = m60.step(st, saturday + pd.Timedelta(days=1), send=lambda text: sent.append(text) or True)
+    assert out["riepilogo"] and "Settimana " + week in out["riepilogo"] and sent == [out["riepilogo"]]
+    assert st.conn.execute("SELECT week FROM m60_reports").fetchone() == (week,)
+    assert m60.step(st, saturday + pd.Timedelta(days=1, hours=1), send=sent.append)["riepilogo"] is None
+
+
 def test_step_refreshes_today_and_records_the_news_lane(monkeypatch):
     start = "2025-01-01"
     rows = _flat(200) + [(101, 103, 100.5, 100.6)]          # ultimo giorno: segnale su SPY

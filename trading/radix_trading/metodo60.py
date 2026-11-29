@@ -431,9 +431,12 @@ def step(store: Store, now: datetime | None = None, send=alerts.send) -> dict:
     week = now.strftime("%G-W%V")
     if week_closed(now) and db.execute("SELECT 1 FROM m60_reports WHERE week = ?", (week,)).fetchone() is None:
         out["riepilogo"] = report_text(store, week)
-        send(out["riepilogo"])
-        db.execute("INSERT INTO m60_reports VALUES (?, ?)", (week, now.strftime("%Y-%m-%dT%H:%M:%SZ")))
-        db.commit()
+        # Il riepilogo conta come inviato solo se Telegram ha risposto: il 28/11/2026 il daily e' partito in un risveglio
+        # del Mac senza rete, send() ha restituito False e la settimana era segnata come fatta senza che nessuno l'avesse
+        # ricevuta. Se l'invio fallisce la riga non si scrive e il giro successivo del fine settimana riprova.
+        if send(out["riepilogo"]) is not False:
+            db.execute("INSERT INTO m60_reports VALUES (?, ?)", (week, now.strftime("%Y-%m-%dT%H:%M:%SZ")))
+            db.commit()
     return out
 
 
