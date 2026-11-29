@@ -679,3 +679,18 @@ test('Plancia autonoma: attivazione dell\'azienda, accesso, foto dei documenti',
  assert.equal((await t('file.leggi',{id:'f1'},{uid:2})).status,403);
  assert.equal((await t('file.leggi',{id:'f1'})).status,401);
 });
+
+test('libretto del mezzo e scadenze scritte dall\'ufficio (certificazioni dell\'azienda)',()=>{
+ const CT=require('../lib/trasporti/controllo'),S=require('../lib/trasporti/sync');
+ const r=DOC.parseReading('libretto',{leggibile:true,campi:{targa:{valore:'gh 456 lm',sicurezza:'alta'},marca:'IVECO',massa_complessiva_kg:{valore:'44.000',sicurezza:'alta'},immatricolazione:'14/03/2022',telaio:null}});
+ assert.equal(r.campi.targa,'GH456LM');assert.equal(r.campi.massa_complessiva_kg,44000);assert.equal(r.campi.immatricolazione,'2022-03-14');
+ assert.ok(DOC.instructions('libretto').includes('D.1'));assert.ok(DOC.OFFICE_KINDS.every(k=>DOC.KINDS[k]));
+ assert.ok(S.COLLS.includes('deadlines'));
+ const vs=[{id:'v1',plate:'GA123BC',due_revisione:'2026-12-10'},{id:'v2',plate:'OFF',active:false}],ds=[{id:'d1',name:'Luca'}];
+ const extra=[{id:'s1',label:'ISO 9001',date:'2027-01-20',notice:60},{id:'s2',label:'Sponda',date:'2026-12-05',subject:'v:v1'},{id:'s3',label:'Corso',date:'2027-06-01',subject:'d:d1',notice:10},{id:'s4',label:'Vecchia',date:'2026-12-01',subject:'v:v2'},{id:'s5',label:'Senza data'}];
+ const all=CT.deadlines(vs,'2026-11-29',ds,extra);
+ assert.deepEqual(all.map(d=>d.label),['Sponda','Revisione','ISO 9001','Corso']);
+ const iso=all.find(d=>d.label==='ISO 9001');assert.equal(iso.company,true);assert.equal(iso.days,52);assert.equal(iso.notice,60);
+ assert.equal(all[0].plate,'GA123BC');assert.equal(all[0].notice,30);
+ assert.deepEqual(all.filter(d=>d.days<=d.notice).map(d=>d.label),['Sponda','Revisione','ISO 9001']);
+});

@@ -84,13 +84,16 @@ function sampleTollCsv(data){
 /* Example invoice data and price lists (listini) of the demonstration company: added also to data saved before
    they existed, without touching what the user changed. */
 function defaults(d){
- for(const k of ['issues','positions','documents','costs','shipments','rate_cards','consignees','invoices','payslips','cost_documents'])if(!Array.isArray(d[k]))d[k]=[];
+ for(const k of ['issues','positions','documents','costs','shipments','rate_cards','consignees','invoices','payslips','cost_documents','deadlines'])if(!Array.isArray(d[k]))d[k]=[];
  if(!d.supplier_rules||typeof d.supplier_rules!=='object')d.supplier_rules={};
  // example deadlines of the fleet register and a reference cost per km, once
  if(!d._ctrl_seeded){d._ctrl_seeded=true;const day=n=>localIso(new Date(Date.now()+n*86400000)).slice(0,10);
   const due={v1:{due_revisione:day(20),due_assicurazione:day(140)},v2:{due_assicurazione:day(75),due_tachigrafo:day(300)},v3:{due_tachigrafo:day(-3),due_atp:day(200)},v4:{due_revisione:day(45)}};
   for(const v of d.vehicles||[])if(due[v.id])Object.assign(v,due[v.id]);
   if(d.company&&d.company.ref_cost_km_cents==null)d.company.ref_cost_km_cents=145;}
+ // example deadlines of the company (certifications), once
+ if(!d._due_seeded){d._due_seeded=true;const day=n=>localIso(new Date(Date.now()+n*86400000)).slice(0,10);
+  if(!d.deadlines.length&&(d.vehicles||[]).some(v=>v.id==='v1'))d.deadlines.push({id:'sc1',label:'Licenza comunitaria',subject:null,date:day(24),notice:60,number:null,note:null},{id:'sc2',label:'Quota Albo autotrasportatori',subject:null,date:day(75),notice:30,number:null,note:null},{id:'sc3',label:'Verifica sponda idraulica',subject:'v:v1',date:day(12),notice:30,number:null,note:null});}
  // example of planned work and of a driver's deadline, once
  if(!d._plan_seeded){d._plan_seeded=true;const at=(n,h)=>{const x=new Date(Date.now()+n*86400000);x.setHours(h,0,0,0);return localIso(x);};const has=(l,id)=>(l||[]).some(x=>x.id===id);
   if(has(d.customers,'c2')&&has(d.vehicles,'v2')&&has(d.drivers,'d2'))d.trips.push({id:'tp1',vehicle_id:'v2',driver_id:'d2',customer_id:'c2',status:'pianificato',started_at:at(1,6),ended_at:null,origin:'Mantova',destination:'Modena',km:null,revenue_cents:null,note:'Carico entro le 7:00, baia 3.',planned:true});

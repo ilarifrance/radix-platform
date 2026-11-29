@@ -94,7 +94,7 @@ function renderToday(){
  const m=margin(),now=nowIso();
  const alerts=LOC.alerts({vehicles:data.vehicles.filter(v=>v.active!==false),trips:liveTrips(),positions:data.positions,nowAt:now});
  const issues=(data.issues||[]).filter(i=>!i.resolved).sort((a,b)=>a.at<b.at?1:-1);
- const dues=CT.deadlines(data.vehicles,now.slice(0,10),data.drivers).filter(d=>d.days<=30);
+ const dues=dueAll(now.slice(0,10)).filter(d=>d.days<=d.notice);
  const openTrips=data.trips.filter(t=>t.status==='aperto');
  const plan=data.trips.filter(t=>t.status==='pianificato').sort((a,b)=>a.started_at<b.started_at?-1:1);
  const lateInv=(data.invoices||[]).filter(i=>!i.paid_at&&i.due&&i.due<now.slice(0,10));
@@ -112,7 +112,7 @@ function renderToday(){
   +'<section class="tr-panel"><h2>Da guardare</h2>'
   +(issues.length?issues.map(i=>'<div class="tr-alert alto"><div><b>'+esc(ISSUE[i.kind]||i.kind)+'</b> · '+esc(veh(i.vehicle_id).plate)+' · '+esc(drv(i.driver_id).name)+' · '+dmy(i.at)+' '+hm(i.at)+'<br>'+esc(i.text||'')+(i.photo?'<br><img src="'+esc(i.photo)+'" alt="Foto della segnalazione" style="max-width:220px;border-radius:8px;margin-top:6px">':'')+'</div><button class="tr-btn small ghost" data-resolve="'+esc(i.id)+'">Gestita</button></div>').join(''):'')
   +(alerts.length?alerts.map(a=>'<div class="tr-alert '+a.level+'"><div>'+esc(a.text)+'</div></div>').join(''):'')
-  +dues.map(d=>'<div class="tr-alert '+(d.days<0?'alto':'medio')+'"><div><b>Scadenza</b> · '+esc(d.plate)+'<br>'+esc(d.label)+(d.days<0?' scaduta il ':' scade il ')+dmy(d.date)+(d.days>=0?' (tra '+d.days+(d.days===1?' giorno)':' giorni)'):'')+'</div><a class="tr-btn small ghost" style="margin-left:auto" href="#anagrafiche">Apri</a></div>').join('')
+  +dues.map(d=>'<div class="tr-alert '+(d.days<0?'alto':'medio')+'"><div><b>Scadenza</b> · '+esc(d.plate)+'<br>'+esc(d.label)+(d.days<0?' scaduta il ':' scade il ')+dmy(d.date)+(d.days>=0?' (tra '+d.days+(d.days===1?' giorno)':' giorni)'):'')+'</div><a class="tr-btn small ghost" style="margin-left:auto" href="#anagrafiche" data-due="1">Apri</a></div>').join('')
   +(lateInv.length?'<div class="tr-alert medio"><div><b>Incassi</b><br>'+lateInv.length+(lateInv.length===1?' fattura scaduta':' fatture scadute')+' per '+eur(lateInv.reduce((s,i)=>s+i.total_cents,0))+'</div><a class="tr-btn small ghost" style="margin-left:auto" href="#fatturazione">Apri</a></div>':'')
   +(!issues.length&&!alerts.length&&!dues.length&&!lateInv.length?'<p class="tr-muted">Nessun avviso: tutti i mezzi in movimento hanno un viaggio aperto e mandano la posizione.</p>':'')+'</section></div>'
   +'<section class="tr-panel cc-flush"><div class="cc-bar"><h2>Viaggi pianificati</h2><span class="cc-count">'+num(plan.length)+'</span><a class="tr-btn small ghost" href="#viaggi">Apri i viaggi</a></div><div class="tr-xscroll"><table class="tr-table"><thead><tr><th>Partenza</th><th>Cliente</th><th>Tratta</th><th>Mezzo</th><th>Autista</th><th>Note</th></tr></thead><tbody>'+(plan.slice(0,12).map(t=>'<tr><td>'+dmy(t.started_at)+' '+hm(t.started_at)+'</td><td>'+esc(cus(t.customer_id).name||'')+'</td><td>'+esc((t.origin||'?')+' → '+(t.destination||'?'))+'</td><td>'+(esc(veh(t.vehicle_id).plate||'')||'<span class="tr-pill flag">da assegnare</span>')+'</td><td>'+(esc(drv(t.driver_id).name||'')||'<span class="tr-pill flag">da assegnare</span>')+'</td><td class="w">'+esc(t.note||'')+'</td></tr>').join('')||'<tr><td colspan="6" class="cc-empty">Nessun viaggio pianificato: creane uno da Viaggi e documenti.</td></tr>')+'</tbody></table></div></section>'
@@ -303,6 +303,7 @@ function tripDetail(id){
   +'<p class="tr-error" id="tripErr" hidden></p>'
   +(t.price_detail&&t.revenue_cents!=null?'<p class="tr-subtle">Importo da '+esc(t.price_detail.card||'listino')+': '+(t.price_detail.lines||[]).map(l=>esc(l.label)+' '+eur(l.amount_cents)).join(' + ')+'.</p>':'')
   +'<p class="tr-subtle"><button type="button" class="tr-btn ghost small" id="orderUp">'+(ds.some(d=>d.kind==='conferma')?'Carica un\'altra conferma d\'ordine':'Carica la conferma d\'ordine')+'</button> PDF, foto, Word o Excel dello spedizioniere: resta salvata sul viaggio e il prezzo concordato diventa l\'importo.</p>'
+  +'<p class="tr-subtle"><button type="button" class="tr-btn ghost small" id="docUp">Carica un documento</button> DDT, CMR, pesata, rifornimento o spesa: se l\'autista non ha fatto la foto, la carichi tu (anche dal telefono).</p>'
   +tripCosts(t)
   +shipmentsOf(id)
   +is.map(i=>'<p class="tr-banner'+(i.resolved?'':' error')+'"><strong>'+esc(ISSUE[i.kind]||i.kind)+'</strong> '+hm(i.at)+': '+esc(i.text||'')+(i.resolved?' (gestita)':'')+'</p>').join('')
@@ -346,6 +347,7 @@ function bindTripEdit(){
  const tc=$('tripCost');if(tc)tc.onsubmit=e=>{e.preventDefault();const el=tc.elements,n=DOC.normNumber(el.amount.value);if(n==null||n<=0){say('Importo non valido.','error');return;}
   data.costs.push({id:ST.uid(),kind:el.kind.value,date:(t.started_at||nowIso()).slice(0,10),amount_cents:Math.round(n*100),vehicle_id:t.vehicle_id,driver_id:t.driver_id,trip_id:t.id,source:'ufficio_viaggio',description:el.note.value.trim()||null});save();openTrip(t.id);say('Costo aggiunto al viaggio.','ok');};
  document.querySelectorAll('[data-tcdel]').forEach(b=>b.onclick=()=>{data.costs=data.costs.filter(c=>c.id!==b.dataset.tcdel);save();openTrip(t.id);});
+ const du=$('docUp');if(du)du.onclick=()=>tripDocPick(t);
  const ou=$('orderUp');if(ou)ou.onclick=()=>pickFile(ORDER_ACCEPT,async file=>{say('Leggo la conferma d\'ordine…','ok');const o=await readOrder(file);orderDrawer(t,o);});
  const del=$('tripDel');if(del)del.onclick=()=>{data.trips=data.trips.filter(x=>x.id!==t.id);save();closeDrawer(true);sel=null;say('Viaggio pianificato eliminato.','ok');renderTrips();};
  const ue=$('useEkm');if(ue)ue.onclick=()=>{const e=LOC.emptyKm(t,data.trips,data.positions);if(e)f.elements.ekm.value=e.km;};
@@ -437,7 +439,7 @@ function renderMargin(){
  const F={...cdgF,low_pct:S.cdg.low_pct};
  const full=marginFor(p.from,p.to),m=CT.slice(full,F,look),t=m.totals;
  const nF=Object.values(cdgF).filter(Boolean).length;
- const A=CT.analyze({m,costs:data.costs,vehicles:data.vehicles,drivers:data.drivers,customers:data.customers,payslips:data.payslips,company:data.company,from:p.from,to:p.to,today:nowIso().slice(0,10)});
+ const A=CT.analyze({m,costs:data.costs,vehicles:data.vehicles,drivers:data.drivers,customers:data.customers,payslips:data.payslips,company:data.company,from:p.from,to:p.to,today:nowIso().slice(0,10),deadlines:data.deadlines});
  const dims={vehicles:'Per mezzo',drivers:'Per autista',customers:'Per cliente',routes:'Per tratta',months:'Per mese',trips:'Per viaggio'};
  const refKm=(data.company||{}).ref_cost_km_cents||null;
  const trend=CT.lastMonths(p.to,6).map(mo=>{const x=CT.slice(marginFor(mo.from,mo.to),F,look).totals;return {label:mo.label,revenue:x.revenue_cents,cost:x.cost_cents};});
@@ -994,14 +996,16 @@ function renderCosts(){
 const RATE={viaggio:'a viaggio',km:'al km',ton:'a tonnellata',ora:'all\'ora'};
 const VKIND=['trattore','motrice','rimorchio','semirimorchio','furgone','bestiame','altro'];
 const ENT={
- vehicles:{title:'Mezzi',one:'mezzo',fields:[['plate','Targa','plate',true],['label','Modello o nome','text'],['kind','Tipo',VKIND],['devices','Dispositivi pedaggio (Telepass, UnipolMove), separati da virgola','list'],['tracker','Localizzatore',Object.keys(LOC.PROVIDERS).filter(k=>k!=='file')],['tracker_ref','Codice nel localizzatore','text'],['vin','Telaio (VIN, per rFMS)','text'],['due_revisione','Scadenza revisione','date'],['due_assicurazione','Scadenza assicurazione','date'],['due_tachigrafo','Scadenza tachigrafo','date'],['due_bollo','Scadenza bollo','date'],['due_atp','Scadenza ATP (frigo)','date']],
-  cols:v=>{const d=CT.deadlines([v],nowIso().slice(0,10))[0];return [v.plate,v.label,v.kind,(v.devices||[]).join(', '),LOC.PROVIDERS[v.tracker]?.label||'—',d?d.label+' '+dmy(d.date)+(d.days<0?' (scaduta)':''):'—'];},head:['Targa','Modello','Tipo','Pedaggi','Localizzatore','Prossima scadenza'],used:id=>data.trips.some(t=>t.vehicle_id===id)},
+ vehicles:{title:'Mezzi',one:'mezzo',fields:[['plate','Targa','plate',true],['label','Modello o nome','text'],['kind','Tipo',VKIND],['devices','Dispositivi pedaggio (Telepass, UnipolMove), separati da virgola','list'],['tracker','Localizzatore',Object.keys(LOC.PROVIDERS).filter(k=>k!=='file')],['tracker_ref','Codice nel localizzatore','text'],['vin','Telaio (VIN, per rFMS)','text'],['registered','Prima immatricolazione','date'],['mass_kg','Massa complessiva (kg)','kg'],['tare_kg','Tara (kg)','kg'],['payload_kg','Portata utile (kg)','kg'],['axles','Assi','int'],['euro','Classe ambientale (Euro)','text'],['fuel','Alimentazione','text'],['due_revisione','Scadenza revisione','date'],['due_assicurazione','Scadenza assicurazione','date'],['due_tachigrafo','Scadenza tachigrafo','date'],['due_bollo','Scadenza bollo','date'],['due_atp','Scadenza ATP (frigo)','date']],
+  cols:v=>{const d=dueAll(nowIso().slice(0,10)).find(x=>x.vehicle_id===v.id);return [v.plate,v.label,v.kind,(v.devices||[]).join(', '),LOC.PROVIDERS[v.tracker]?.label||'—',d?d.label+' '+dmy(d.date)+(d.days<0?' (scaduta)':''):'—'];},head:['Targa','Modello','Tipo','Pedaggi','Localizzatore','Prossima scadenza'],used:id=>data.trips.some(t=>t.vehicle_id===id)},
  drivers:{title:'Autisti',one:'autista',fields:[['name','Nome e cognome','text',true],['cf','Codice fiscale (per abbinare le buste paga)','cf'],['phone','Telefono','text'],['vehicle','Mezzo abituale','vehicle'],['due_patente','Scadenza patente','date'],['due_cqc','Scadenza CQC','date'],['due_carta','Scadenza carta tachigrafica','date'],['due_adr','Scadenza patentino ADR','date'],['due_visita','Scadenza visita medica','date']],
-  cols:d=>{const x=CT.deadlines([],nowIso().slice(0,10),[d])[0];return [d.name,d.phone,veh(d.vehicle).plate||'—',x?x.label+' '+dmy(x.date)+(x.days<0?' (scaduta)':''):'—'];},head:['Autista','Telefono','Mezzo abituale','Prossima scadenza'],used:id=>data.trips.some(t=>t.driver_id===id)},
+  cols:d=>{const x=dueAll(nowIso().slice(0,10)).find(y=>y.driver_id===d.id);return [d.name,d.phone,veh(d.vehicle).plate||'—',x?x.label+' '+dmy(x.date)+(x.days<0?' (scaduta)':''):'—'];},head:['Autista','Telefono','Mezzo abituale','Prossima scadenza'],used:id=>data.trips.some(t=>t.driver_id===id)},
  customers:{title:'Clienti',one:'cliente',fields:[['name','Ragione sociale','text',true],['vat','Partita IVA (con sigla del paese se estera, es. FR…)','vat'],['cf','Codice fiscale (se diverso)','text'],['street','Indirizzo','text'],['cap','CAP','text'],['comune','Comune','text'],['provincia','Provincia (sigla)','text'],['nazione','Paese (sigla, IT se vuoto)','text'],['sdi','Codice destinatario SdI (7 caratteri)','text'],['pec','PEC (se manca il codice SdI)','text'],['rate_kind','Tariffa semplice, se non ha un listino',Object.keys(RATE)],['rate','Importo tariffa semplice €','money'],['term_id','Condizioni di pagamento','term']],
   cols:c=>[c.name,c.vat,[c.comune,c.provincia].filter(Boolean).join(' ')||'—',(data.rate_cards||[]).some(r=>r.customer_id===c.id&&r.active!==false)?'listino':c.rate_cents!=null?eur(c.rate_cents)+' '+(RATE[c.rate_kind]||''):'listino base'],head:['Cliente','Partita IVA','Sede','Prezzo'],used:id=>data.trips.some(t=>t.customer_id===id)},
  consignees:{title:'Luoghi di carico e scarico',one:'luogo',fields:[['name','Nome del luogo o del destinatario','text',true],['kind','Tipo',['carico','scarico','destinatario']],['customer','Cliente a cui appartiene','customer'],['street','Indirizzo','text'],['cap','CAP','text'],['comune','Comune','text'],['provincia','Provincia','text'],['nazione','Paese (sigla)','text'],['from','Km concordati partendo da (località)','text'],['billed_km','Km da fatturare per questa tratta','int'],['hours','Orari di carico o scarico','text'],['note','Note per l\'autista','text']],
-  cols:c=>[c.name,c.kind,cus(c.customer).name||'—',[c.comune,c.provincia||c.nazione].filter(Boolean).join(' ')||(c.address&&c.address.text)||'—'],head:['Luogo','Tipo','Cliente','Località'],used:()=>false}
+  cols:c=>[c.name,c.kind,cus(c.customer).name||'—',[c.comune,c.provincia||c.nazione].filter(Boolean).join(' ')||(c.address&&c.address.text)||'—'],head:['Luogo','Tipo','Cliente','Località'],used:()=>false},
+ deadlines:{title:'Scadenze e certificazioni',one:'scadenza',fields:[['label','Che cosa scade','text',true],['subject','Riguarda','subject'],['date','Data di scadenza','date',true],['notice','Avvisami quanti giorni prima (30 se vuoto)','int'],['number','Numero o riferimento','text'],['note','Note','text']],
+  cols:d=>{const x=dueAll(nowIso().slice(0,10)).find(y=>y.deadline_id===d.id);return [d.label,subjectName(d.subject),d.date?dmy(d.date):'—',x?dueWhen(x):'—',d.number||''];},head:['Scadenza','Riguarda','Data','Quando','Riferimento'],used:()=>false}
 };
 // Places imported from a sheet: one row per place, columns recognised by their title.
 const PLACE_COLS=[['name','Nome',['nome','luogo','ragione sociale','destinatario','denominazione']],['kind','Tipo',['tipo']],['customer','Cliente',['cliente','committente']],['street','Indirizzo',['indirizzo','via']],['cap','CAP',['cap']],['comune','Comune',['comune','citta','localita']],['provincia','Provincia',['provincia','prov']],['nazione','Paese',['paese','nazione','stato']],['from','Km da (località)',['km da','km da localita','partenza','da']],['billed_km','Km da fatturare',['km da fatturare','km fatturati','km concordati','km']],['hours','Orari',['orari','orario']],['note','Note',['note','nota']]];
@@ -1023,6 +1027,61 @@ function importPlaces(input){
   if(old){Object.assign(old,Object.fromEntries(Object.entries(o).filter(([,v])=>v!=null)));updated++;}else{data.consignees.push({id:ST.uid(),...o});added++;}}
  save();say(added+' luoghi aggiunti'+(updated?', '+updated+' aggiornati':'')+(skipped?', '+skipped+' righe senza nome saltate':'')+'.','ok');renderMaster();
 }
+// ---------- a document of the trip loaded by the office (when the driver did not take the photo) ----------
+const DOC_ACCEPT='image/*,application/pdf,.pdf';
+async function readTripDoc(kind,file){
+ const pdf=/\.pdf$/i.test(file.name||'')||file.type==='application/pdf';
+ if(!pdf&&!(file.type||'').startsWith('image/'))throw new Error('Serve una foto o un PDF.');
+ if(file.size>8000000)throw new Error('File troppo pesante (massimo 8 MB).');
+ const p=pdf?{image:await fileBase64(file),media_type:'application/pdf'}:await imageJpeg(file);
+ const j=p.image.length<=3800000?await aiFile('documento.leggi',{kind,image:p.image,media_type:p.media_type}):null;
+ const ok=!!(j&&j.reading&&j.reading.leggibile!==false);
+ return {kind,reading:ok?j.reading:DOC.parseReading(kind,{leggibile:true,campi:{}}),how:ok?'ai':'mano',note:j&&j.reading&&j.reading.note||null,img:p,name:file.name||'documento'};
+}
+function tripDocPick(t){
+ openDrawer('Carica un documento','<p class="tr-muted">Per il viaggio '+esc((t.origin||'?')+' → '+(t.destination||'?'))+' del '+dmy(t.started_at)+'. Scegli che documento è, poi fai la foto (dal telefono si apre la fotocamera) o prendi il file.</p>'
+  +'<div class="cc-kinds">'+DOC.OFFICE_KINDS.map(k=>'<button type="button" class="tr-btn ghost" data-dockind="'+k+'">'+esc(DOC.KINDS[k].label)+'</button>').join('')+'</div><p class="tr-subtle">La foto viene letta in automatico: controlli i dati e salvi. La conferma d\'ordine dello spedizioniere si carica dal suo bottone nel viaggio.</p><div class="cc-actions"><button type="button" class="tr-btn ghost" id="docBack">Annulla</button></div>',{onClose:()=>{sel=null;renderTrips();}});
+ $('docBack').onclick=()=>openTrip(t.id);
+ document.querySelectorAll('[data-dockind]').forEach(b=>b.onclick=()=>pickFile(DOC_ACCEPT,async file=>{say('Leggo il documento…','ok');tripDocDrawer(t,await readTripDoc(b.dataset.dockind,file));}));
+}
+function tripDocDrawer(t,o){
+ say('');const K=DOC.KINDS[o.kind],x=o.reading.campi,chk=o.reading.da_controllare||[];
+ const inp=([k,label,type])=>'<label'+(type==='text'&&/indirizzo|merce|istruzioni|riserve|note|descrizione/.test(k)?' class="wide"':'')+'>'+esc(label)+(K.required.includes(k)?' *':'')+(o.how==='ai'&&chk.includes(k)&&x[k]!=null?' <span class="tr-pill flag">da controllare</span>':'')
+  +'<input name="'+k+'"'+(type==='date'?' type="date"':type==='datetime'?' type="datetime-local"':['number','int','money'].includes(type)?' inputmode="decimal"':'')+' value="'+esc(x[k]==null?'':type==='datetime'?String(x[k]).replace(' ','T'):type==='money'?x[k].toFixed(2).replace('.',','):x[k])+'"></label>';
+ openDrawer(K.label+' del viaggio','<p class="tr-banner'+(o.how==='mano'?' error':'')+'">«'+esc(o.name)+'»: '+(o.how==='ai'?'letto in automatico. Controlla i dati e salva.':'la lettura automatica non è riuscita'+(o.note?' ('+esc(o.note)+')':'')+': scrivi i dati a mano, la foto resta comunque sul viaggio.')+'</p>'
+  +'<form id="tdForm" class="cc-form" style="grid-template-columns:1fr 1fr">'+K.fields.map(inp).join('')+'<p class="tr-error wide" id="tdErr" hidden></p><div class="cc-actions wide"><button class="tr-btn">Salva sul viaggio</button><button type="button" class="tr-btn ghost" id="tdBack">Annulla</button></div></form>',{onClose:()=>{sel=null;renderTrips();}});
+ $('tdBack').onclick=()=>openTrip(t.id);
+ $('tdForm').onsubmit=async e=>{e.preventDefault();const campi={};for(const el of e.target.elements)if(el.name)campi[el.name]=el.value;
+  if(o.reading.righe&&o.reading.righe.length)campi.righe=o.reading.righe;
+  const res=DOC.checkConfirmed(o.kind,campi);if(!res.ok){$('tdErr').textContent=res.errors.join(' ');$('tdErr').hidden=false;return;}
+  const btn=e.target.querySelector('button');btn.disabled=true;
+  const id=ST.uid(),v=res.values;let fileId=null,lost=false;
+  if(isLive()){fileId=ST.uid();try{await LIVE.post('file.salva',{id:fileId,media_type:o.img.media_type,image:o.img.image,trip_id:t.id});}catch{fileId=null;lost=true;}}
+  if(o.kind==='spesa'){const refund=!!(v.pagamento&&/contant|autista|propri/i.test(v.pagamento));data.costs.push({id:ST.uid(),kind:DOC.expenseKind(v.tipo),date:v.data,amount_cents:Math.round(v.importo*100),vehicle_id:t.vehicle_id,driver_id:t.driver_id,trip_id:t.id,source:'spesa',description:[v.tipo||'Spesa',v.esercente,refund?'da rimborsare all\'autista':null].filter(Boolean).join(' · '),fields:v,doc_id:id,refund});}
+  if(o.kind==='carburante')data.costs.push({id:ST.uid(),kind:'carburante',date:v.data,amount_cents:Math.round(v.importo*100),liters:v.litri,km:v.km,vehicle_id:t.vehicle_id,driver_id:t.driver_id,trip_id:t.id,description:'Rifornimento '+(v.distributore||''),fields:v,doc_id:id});
+  data.documents.push({id,trip_id:t.id,kind:o.kind,at:nowIso(),fields:v,read:o.how==='ai'?x:null,confirmed:true,office:true,...(fileId?{file_id:fileId,file_type:o.img.media_type}:isLive()?{}:{file:{name:o.name,type:o.img.media_type,data:o.img.image.length<=340000?'data:'+o.img.media_type+';base64,'+o.img.image:null}})});
+  save();renderTrips();openTrip(t.id);say(K.label+' salvato sul viaggio'+(lost?', ma la foto non è partita (rete assente): ricaricala quando torna la connessione.':'.'),lost?'error':'ok');};
+}
+// ---------- the vehicle filled in from its registration certificate ----------
+let librettoImg=null;
+async function fromLibretto(form){
+ pickFile(DOC_ACCEPT,async file=>{
+  const msg=$('libMsg');msg.textContent='Leggo il libretto…';
+  const o=await readTripDoc('libretto',file),x=o.reading.campi,el=form.elements,done=[];
+  if(o.how!=='ai'){msg.textContent='Non sono riuscito a leggere il libretto'+(o.note?' ('+o.note+')':'')+': compila a mano.';return;}
+  const put=(name,val,what)=>{if(val==null||val===''||!el[name])return;el[name].value=val;done.push(what);};
+  put('plate',x.targa,'targa');put('label',[x.marca,x.modello].filter(Boolean).join(' '),'modello');put('vin',x.telaio&&x.telaio.replace(/\s/g,'').toUpperCase(),'telaio');put('registered',x.immatricolazione,'immatricolazione');
+  put('mass_kg',x.massa_complessiva_kg,'massa');put('tare_kg',x.tara_kg,'tara');put('payload_kg',x.portata_kg,'portata');put('axles',x.assi,'assi');put('euro',x.classe_euro,'classe Euro');put('fuel',x.alimentazione,'alimentazione');
+  // heavy vehicles are inspected every year: the next one is proposed from the last, to check
+  let rev='';if(x.ultima_revisione&&!el.due_revisione.value&&(x.massa_complessiva_kg||0)>3500){const d=new Date(x.ultima_revisione+'T12:00');d.setFullYear(d.getFullYear()+1);el.due_revisione.value=ST.localIso(d).slice(0,10);rev=' Ho proposto la prossima revisione a un anno dall\'ultima ('+dmy(x.ultima_revisione)+'): controllala.';}
+  librettoImg=o.img;
+  msg.textContent=done.length?'Dal libretto: '+done.join(', ')+'.'+rev+' Controlla e salva.':'Sul libretto non ho trovato dati utili: compila a mano.';
+ });
+}
+const subjectName=s=>{s=String(s||'');return s.startsWith('v:')?veh(s.slice(2)).plate||'mezzo eliminato':s.startsWith('d:')?drv(s.slice(2)).name||'autista eliminato':'Azienda';};
+const dueAll=day=>CT.deadlines(data.vehicles,day,data.drivers,data.deadlines);
+const dueWhen=d=>d.days<0?'scaduta da '+(-d.days)+(d.days===-1?' giorno':' giorni'):d.days===0?'scade oggi':'tra '+d.days+(d.days===1?' giorno':' giorni');
+const DUE_HINTS=['Licenza comunitaria','Quota Albo autotrasportatori','Iscrizione REN','Autorizzazione trasporto animali vivi','Omologazione mezzo per animali vivi','Certificato di idoneità conducenti e guardiani','Certificazione ISO 9001','Certificazione ISO 14001','DURC','Assicurazione vettoriale (merce trasportata)','Assicurazione RC aziendale','Attestato HACCP','Verifica estintori','Verifica sponda idraulica','Verifica gru','Taratura cronotachigrafo','Rata leasing','Formazione sicurezza (D.Lgs. 81)','Carta di qualificazione','Permesso di soggiorno'];
 // ---------- the driver's phone: the office invites, the driver types the code once ----------
 const LIVE=window.RadixTrLive,isLive=()=>!!(LIVE&&LIVE.live());
 // where the office signs in: Plancia's own page on its site, the RADIX one inside RADIX
@@ -1103,24 +1162,33 @@ function bindProposals(){
    n++;}
   proposalsOpen=false;save();say(n+(n===1?' voce creata':' voci create')+' dai documenti. Completa indirizzo e codice SdI dove mancano.','ok');renderMaster();};
 }
+// every deadline of the next months in one list: vehicles, drivers and the company
+function dueBoard(){
+ const all=dueAll(nowIso().slice(0,10)).filter(d=>d.days<=180);
+ return '<section class="tr-panel cc-flush"><div class="cc-bar"><h2>Scadenzario dei prossimi 6 mesi</h2><span class="cc-count">'+num(all.length)+'</span></div><div class="tr-xscroll"><table class="tr-table"><thead><tr><th>Scadenza</th><th>Riguarda</th><th>Data</th><th>Quando</th></tr></thead><tbody>'
+  +(all.map(d=>'<tr><td><strong>'+esc(d.label)+'</strong></td><td>'+esc(d.plate)+'</td><td>'+dmy(d.date)+'</td><td><span class="tr-pill'+(d.days<0?' flag':d.days<=d.notice?' flag':' ok')+'">'+esc(dueWhen(d))+'</span></td></tr>').join('')||'<tr><td colspan="4" class="cc-empty">Nessuna scadenza nei prossimi 6 mesi.</td></tr>')
+  +'</tbody></table></div><p class="tr-subtle" style="padding:8px 16px 12px;margin:0">Qui ci sono anche revisione, assicurazione, tachigrafo, bollo e ATP dei mezzi e patente, CQC, carta tachigrafica, ADR e visita degli autisti: quelle si scrivono nella scheda del mezzo o dell\'autista.</p></section>';
+}
 function renderMaster(){
+ if(!Array.isArray(data.deadlines))data.deadlines=[];
  const E=ENT[ana],list=data[ana].slice().sort((a,b)=>(a.active===false)-(b.active===false));
  const item=editing&&editing!=='new'?data[ana].find(x=>x.id===editing):null;
  const val=(k,type)=>{if(!item)return k==='tracker'?'telefono':'';if(type==='list')return (item[k]||[]).join(', ');if(type==='money')return item.rate_cents!=null?(item.rate_cents/100).toFixed(2).replace('.',','):'';return item[k]??'';};
  const field=([k,label,type,req])=>{
   if(Array.isArray(type))return '<label>'+esc(label)+'<select name="'+k+'"><option value="">—</option>'+type.map(o=>'<option value="'+esc(o)+'"'+(val(k)===o?' selected':'')+'>'+esc(k==='tracker'?LOC.PROVIDERS[o].label:k==='rate_kind'?RATE[o]:o)+'</option>').join('')+'</select></label>';
-  if(type==='date')return '<label>'+esc(label)+'<input type="date" name="'+k+'" value="'+esc(val(k,type))+'"></label>';
+  if(type==='date')return '<label>'+esc(label)+'<input type="date" name="'+k+'" value="'+esc(val(k,type))+'"'+(req?' required':'')+'></label>';
+  if(type==='subject')return '<label>'+esc(label)+'<select name="'+k+'"><option value="">Azienda</option><optgroup label="Mezzi">'+data.vehicles.filter(v=>v.active!==false).map(v=>'<option value="v:'+esc(v.id)+'"'+(val(k)==='v:'+v.id?' selected':'')+'>'+esc(v.plate)+'</option>').join('')+'</optgroup><optgroup label="Autisti">'+data.drivers.filter(v=>v.active!==false).map(v=>'<option value="d:'+esc(v.id)+'"'+(val(k)==='d:'+v.id?' selected':'')+'>'+esc(v.name)+'</option>').join('')+'</optgroup></select></label>';
   if(type==='customer')return '<label>'+esc(label)+'<select name="'+k+'"><option value="">— tutti i clienti —</option>'+data.customers.map(v=>'<option value="'+esc(v.id)+'"'+(val(k)===v.id?' selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label>';
   if(type==='term')return '<label>'+esc(label)+'<select name="'+k+'"><option value="">Quelle predefinite</option>'+settings().terms.map(v=>'<option value="'+esc(v.id)+'"'+(val(k)===v.id?' selected':'')+'>'+esc(v.label||IMP.PAYMENTS[v.payment])+'</option>').join('')+'</select></label>';
   if(type==='vehicle')return '<label>'+esc(label)+'<select name="'+k+'"><option value="">—</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'"'+(val(k)===v.id?' selected':'')+'>'+esc(v.plate)+'</option>').join('')+'</select></label>';
-  return '<label>'+esc(label)+'<input name="'+k+'" value="'+esc(val(k,type))+'"'+(req?' required':'')+(type==='money'?' inputmode="decimal"':'')+(type==='plate'?' autocapitalize="characters"':'')+'></label>';};
- const HELP={vehicles:'Per ogni mezzo: i dispositivi di pedaggio (servono ad abbinare i transiti anche se la targa sulla fattura manca), il localizzatore con il codice del mezzo o il telaio per rFMS, e le scadenze.',drivers:'Ogni autista usa l\'app sul proprio telefono; il mezzo abituale viene proposto all\'inizio della giornata. Le scadenze di patente, CQC e carta tachigrafica compaiono negli avvisi.',customers:'Con la tariffa al km il ricavo del viaggio si calcola da solo; con un listino valgono le sue regole. Le condizioni di pagamento diverse da quelle predefinite si scelgono qui.',consignees:'I luoghi dei clienti con i km concordati: quando un viaggio tocca quel luogo, i km da fatturare si propongono da soli.'};
+  return '<label>'+esc(label)+'<input name="'+k+'" value="'+esc(val(k,type))+'"'+(req?' required':'')+(type==='money'?' inputmode="decimal"':'')+(type==='kg'||type==='int'?' inputmode="numeric"':'')+(type==='plate'?' autocapitalize="characters"':'')+(ana==='deadlines'&&k==='label'?' list="dueHints" autocomplete="off" placeholder="es. Licenza comunitaria"':'')+'></label>';};
+ const HELP={vehicles:'Per ogni mezzo: i dispositivi di pedaggio (servono ad abbinare i transiti anche se la targa sulla fattura manca), il localizzatore con il codice del mezzo o il telaio per rFMS, e le scadenze.',drivers:'Ogni autista usa l\'app sul proprio telefono; il mezzo abituale viene proposto all\'inizio della giornata. Le scadenze di patente, CQC e carta tachigrafica compaiono negli avvisi.',deadlines:'Qui scrivi tutto quello che scade e non ha già il suo campo: certificazioni e autorizzazioni dell\'azienda, verifiche di un mezzo, corsi di un autista. Ogni scadenza compare negli avvisi con l\'anticipo che scegli.',customers:'Con la tariffa al km il ricavo del viaggio si calcola da solo; con un listino valgono le sue regole. Le condizioni di pagamento diverse da quelle predefinite si scelgono qui.',consignees:'I luoghi dei clienti con i km concordati: quando un viaggio tocca quel luogo, i km da fatturare si propongono da soli.'};
  view.innerHTML='<div class="tr-toolbar">'+Object.entries(ENT).map(([k,e])=>'<button class="tr-btn small'+(k===ana?' blue':' ghost')+'" data-ana="'+k+'">'+e.title+' ('+data[k].length+')</button>').join('')+'</div>'
   +(proposalsOpen?renderProposals():'')
   +'<section class="tr-panel cc-flush"><div class="cc-bar"><h2>'+E.title+'</h2><span class="cc-count" id="anaTableCount">'+num(list.length)+'</span><input type="search" data-filter="anaTable" placeholder="Cerca in '+E.title.toLowerCase()+'" aria-label="Cerca in '+E.title+'" style="width:240px">'+(ana==='customers'||ana==='consignees'?'<button class="tr-btn small ghost" id="propOpen">Proposte dai documenti</button>':'')+(ana==='consignees'?'<button class="tr-btn small ghost" id="anaImport">Importa da Excel o CSV</button><button class="tr-link" id="anaModel">Scarica il modello</button>':'')+'<button class="tr-btn small" id="addOne">Aggiungi '+E.one+'</button></div><div class="tr-xscroll"><table class="tr-table sortable" id="anaTable"><thead><tr>'+E.head.map(h=>'<th>'+h+'</th>').join('')+'<th></th></tr></thead><tbody>'
-  +(list.map(x=>'<tr'+(x.active===false?' style="opacity:.55"':'')+(editing===x.id?' class="sel"':'')+'>'+E.cols(x).map((c,i)=>'<td>'+(i===0?'<strong>'+esc(c)+'</strong>':esc(c??''))+(i===0&&x.active===false?' <span class="tr-chip">non attivo</span>':'')+'</td>').join('')+'<td style="text-align:right"><button class="tr-link" data-edit="'+esc(x.id)+'">Modifica</button></td></tr>').join('')||'<tr><td colspan="'+(E.head.length+1)+'" class="cc-empty">Ancora nessun '+E.one+': aggiungilo'+(ana==='consignees'?' o importa l\'elenco da Excel':'')+'.</td></tr>')+'</tbody></table></div>'+(HELP[ana]?'<p class="tr-subtle" style="padding:8px 16px 12px;margin:0">'+HELP[ana]+'</p>':'')+'</section>';
+  +(list.map(x=>'<tr'+(x.active===false?' style="opacity:.55"':'')+(editing===x.id?' class="sel"':'')+'>'+E.cols(x).map((c,i)=>'<td>'+(i===0?'<strong>'+esc(c)+'</strong>':esc(c??''))+(i===0&&x.active===false?' <span class="tr-chip">non attivo</span>':'')+'</td>').join('')+'<td style="text-align:right"><button class="tr-link" data-edit="'+esc(x.id)+'">Modifica</button></td></tr>').join('')||'<tr><td colspan="'+(E.head.length+1)+'" class="cc-empty">'+(ana==='deadlines'?'Ancora nessuna scadenza: aggiungila':'Ancora nessun '+E.one+': aggiungilo')+(ana==='consignees'?' o importa l\'elenco da Excel':'')+'.</td></tr>')+'</tbody></table></div>'+(HELP[ana]?'<p class="tr-subtle" style="padding:8px 16px 12px;margin:0">'+HELP[ana]+'</p>':'')+'</section>'+(ana==='deadlines'?dueBoard():'');
 
-   if(editing)openDrawer(item?'Modifica '+E.one:'Nuovo '+E.one,'<form id="anaForm" class="cc-form" style="grid-template-columns:1fr 1fr">'+E.fields.map(field).join('')+'<p class="tr-error wide" id="anaErr" hidden></p><div class="cc-actions wide"><button class="tr-btn">Salva</button><button type="button" class="tr-btn ghost" id="anaCancel">Annulla</button>'+(item?(E.used(item.id)?'<button type="button" class="tr-btn warn" id="anaOff">'+(item.active===false?'Riattiva':'Disattiva')+'</button>':'<button type="button" class="tr-btn warn" id="anaDel">Elimina</button>'):'')+'</div>'+(item&&E.used(item.id)?'<p class="tr-subtle wide">Ha già dei viaggi: si può disattivare, non eliminare, così lo storico e il margine restano giusti.</p>':'')+'</form>',{onClose:()=>{editing=null;renderMaster();}});else closeDrawer(true);
+   if(editing)openDrawer(item?'Modifica '+E.one:(ana==='deadlines'?'Nuova ':'Nuovo ')+E.one,(ana==='vehicles'?'<p class="tr-subtle"><button type="button" class="tr-btn ghost small" id="libUp">Compila dal libretto</button> <span id="libMsg">Foto o PDF della carta di circolazione: targa, modello, telaio, masse e immatricolazione si scrivono da soli.</span></p>':ana==='deadlines'?'<datalist id="dueHints">'+DUE_HINTS.map(h=>'<option value="'+esc(h)+'">').join('')+'</datalist>':'')+'<form id="anaForm" class="cc-form" style="grid-template-columns:1fr 1fr">'+E.fields.map(field).join('')+'<p class="tr-error wide" id="anaErr" hidden></p><div class="cc-actions wide"><button class="tr-btn">Salva</button><button type="button" class="tr-btn ghost" id="anaCancel">Annulla</button>'+(item?(E.used(item.id)?'<button type="button" class="tr-btn warn" id="anaOff">'+(item.active===false?'Riattiva':'Disattiva')+'</button>':'<button type="button" class="tr-btn warn" id="anaDel">Elimina</button>'):'')+'</div>'+(item&&E.used(item.id)?'<p class="tr-subtle wide">Ha già dei viaggi: si può disattivare, non eliminare, così lo storico e il margine restano giusti.</p>':'')+'</form>',{onClose:()=>{editing=null;renderMaster();}});else closeDrawer(true);
  view.querySelectorAll('[data-ana]').forEach(b=>b.onclick=()=>{ana=b.dataset.ana;editing=null;renderMaster();});
  view.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{editing=b.dataset.edit;renderMaster();});
  $('addOne').onclick=()=>{editing='new';renderMaster();};
@@ -1130,6 +1198,7 @@ function renderMaster(){
  bindProposals();
  if(editing&&item&&ana==='drivers')driverPhone(item);
  const f=$('anaForm');if(!f)return;
+ librettoImg=null;if($('libUp'))$('libUp').onclick=()=>fromLibretto(f);
  $('anaCancel').onclick=()=>{editing=null;closeDrawer(true);renderMaster();};
  if($('anaDel'))$('anaDel').onclick=()=>{data[ana]=data[ana].filter(x=>x.id!==item.id);editing=null;save();renderMaster();};
  if($('anaOff'))$('anaOff').onclick=()=>{item.active=item.active===false;save();renderMaster();};
@@ -1139,12 +1208,13 @@ function renderMaster(){
    else if(type==='cf'){const v=raw.toUpperCase().replace(/\s/g,'');if(v&&!/^[A-Z0-9]{11,16}$/.test(v))errs.push('Codice fiscale non valido.');o[k]=v||null;}
    else if(type==='list')o[k]=raw.split(/[,;\s]+/).map(s=>s.trim()).filter(Boolean);
    else if(type==='vat'){const v=raw.toUpperCase().replace(/[\s.]/g,'').replace(/^IT(?=\d{11}$)/,'');if(v&&/^\d{11}$/.test(v)&&!ANA.pivaOk(v)&&v!==String(item&&item[k]||'').replace(/^IT/,''))errs.push('Partita IVA non valida: controlla le cifre.');o[k]=v||null;}
-   else if(type==='int'){if(raw==='')o[k]=null;else{const n=parseInt(raw,10);if(!(n>=0&&n<=20000))errs.push(label+': numero non valido.');else o[k]=n;}}
+   else if(type==='int'||type==='kg'){if(raw==='')o[k]=null;else{const n=parseInt(raw.replace(/[.\s]/g,''),10);if(!(n>=0&&n<=(type==='kg'?60000:20000)))errs.push(label+': numero non valido.');else o[k]=n;}}
    else if(type==='money'){if(raw===''){o.rate_cents=null;}else{const n=DOC.normNumber(raw);if(n==null||n<0)errs.push('Tariffa non valida.');else o.rate_cents=Math.round(n*100);}}
    else{if(req&&!raw)errs.push(label+': obbligatorio.');o[k]=raw||null;}}
   if(ana==='vehicles'&&o.vin)o.vin=o.vin.toUpperCase();
   if(errs.length){err.textContent=errs.join(' ');err.hidden=false;return;}
-  if(!item)data[ana].push(o);editing=null;save();say((item?'Salvato: ':'Aggiunto: ')+(o.plate||o.name)+'.','ok');renderMaster();};
+  if(ana==='vehicles'&&librettoImg&&isLive()){const img=librettoImg,fid=ST.uid();o.libretto_file_id=fid;LIVE.post('file.salva',{id:fid,media_type:img.media_type,image:img.image}).catch(()=>{const x=data.vehicles.find(y=>y.id===o.id);if(x&&x.libretto_file_id===fid){delete x.libretto_file_id;save();}});}
+  librettoImg=null;if(!item)data[ana].push(o);editing=null;save();say((item?'Salvato: ':'Aggiunto: ')+(o.plate||o.name||o.label)+'.','ok');renderMaster();};
 }
 
 // ---------- trackers ----------
@@ -1189,6 +1259,7 @@ $('drawerClose').onclick=()=>closeDrawer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('drawer').hidden)closeDrawer();else menu(false);}});
 $('menu').onclick=()=>menu(!$('side').classList.contains('open'));$('scrim').onclick=()=>menu(false);
 $('reset').onclick=()=>{if(!confirm('Cancello i dati di questa dimostrazione e ricreo l\'azienda di esempio?'))return;data=ST.reset();$('from').value='';$('to').value='';$('preset').value='tutto';tripF=emptyTripF();cdgF={};render();};
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-due]'))ana='deadlines';});
 window.addEventListener('hashchange',()=>{editing=null;say('');render();});
 window.addEventListener('storage',e=>{if(e.key===ST.KEY&&tab!=='anagrafiche'&&!isLive())render();});
 // data arrived from the phones: redraw unless someone is typing or a sheet is open (then at the next change of page)

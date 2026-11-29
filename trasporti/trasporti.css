@@ -198,6 +198,7 @@ body.tr-cc{font-size:14px;line-height:1.45;display:grid;grid-template-columns:23
 .tr-cc label.cc-check{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--text);margin:0}
 .tr-cc label.cc-check input{width:auto;padding:0;accent-color:var(--action);border:0}
 .cc-form textarea{font-family:inherit;min-height:64px}
+.cc-kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.cc-kinds .tr-btn{padding:16px 10px;font-size:15px}
 .cc-actions{display:flex;gap:8px;align-items:center;margin-top:14px}
 .cc-split{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:16px;align-items:start}
 .cc-split .cc-form{grid-template-columns:1fr 1fr}
