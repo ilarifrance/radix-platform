@@ -9,8 +9,8 @@ const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined
 const B=(text,fn,cls)=>{const b=E('button',text,cls);b.type='button';b.addEventListener('click',fn);return b};
 const app=()=>window.RadixSalesApp;
 const when=iso=>{if(!iso)return '';const d=new Date(iso);if(!Number.isFinite(d.getTime()))return '';
- return d.toLocaleDateString('it-IT',{day:'numeric',month:'short',year:d.getFullYear()===new Date().getFullYear()?undefined:'numeric',timeZone:'Europe/Rome'})+
-  (/T00:00:00/.test(iso)?'':' · '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}))};
+ return d.toLocaleDateString('it-IT',{day:'numeric',month:'short',year:d.getFullYear()===new Date().getFullYear()?undefined:'numeric',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')})+
+  (/T00:00:00/.test(iso)?'':' · '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}))};
 const eur=c=>'€ '+(Number(c||0)/100).toLocaleString('it-IT',{maximumFractionDigits:0});
 
 // «Crea opportunità»: the normal editor, with contact, company and a title already filled in.

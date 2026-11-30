@@ -95,7 +95,7 @@ const STEPS={
  outlook:['Apri Outlook sul web (outlook.office.com o outlook.live.com) › Impostazioni (⚙) › Calendario › Calendari condivisi.','In «Pubblica un calendario» scegli il calendario e «Può visualizzare quando sono occupato» (o tutti i dettagli), poi Pubblica.','Copia il link ICS (finisce con .ics, non quello HTML) e incollalo qui.'],
  google:['Apri Google Calendar dal computer › Impostazioni (⚙).','In «Impostazioni per i miei calendari» scegli il calendario › Integra calendario.','Copia l’«Indirizzo segreto in formato iCal» (finisce con basic.ics) e incollalo qui.']};
 const PROVIDERS={outlook:'Outlook lavoro',google:'Google personale'};
-const when=iso=>{if(!iso)return '';const d=new Date(iso);if(!Number.isFinite(+d))return '';return d.toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'})};
+const when=iso=>{if(!iso)return '';const d=new Date(iso);if(!Number.isFinite(+d))return '';return d.toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')})};
 function sourceItem(box,ws,r){
  const li=E('li');const head=E('div',undefined,'cal-src-head');head.append(E('b',r.label),E('span',r.host+' · link salvato','cal-src-host'));li.append(head);
  li.append(r.status==='error'?E('p',r.last_error||'Calendario non leggibile.','cal-src-err'):E('p',r.status==='ok'?'Letto '+when(r.last_fetched_at):'Non ancora letto: premi «Aggiorna».','cal-src-ok'));
@@ -199,9 +199,11 @@ function workHours(){
 function setWorkHours(v){try{localStorage.setItem(HOURS_KEY,JSON.stringify(v))}catch{}}
 // Slots are in ora italiana (Europe/Rome, RadixFreeBusy.DEFAULT_ZONE = RadixCrmDates.ZONE) whatever the browser's zone:
 // working hours, labels and the value handed to onPick, like the date fields they fill.
-const slotValue=(fb,ms)=>{const w=fb.wall(ms,fb.DEFAULT_ZONE);return String(w.y).padStart(4,'0')+'-'+pad(w.m)+'-'+pad(w.d)+'T'+pad(w.h)+':'+pad(w.mi)};
+// On «Sales Orbis» the zone is the one of the person's device (RadixCrmDates.zone()), elsewhere ora italiana.
+const slotZone=fb=>globalThis.RadixCrmDates&&globalThis.RadixCrmDates.zone?globalThis.RadixCrmDates.zone():fb.DEFAULT_ZONE;
+const slotValue=(fb,ms)=>{const w=fb.wall(ms,slotZone(fb));return String(w.y).padStart(4,'0')+'-'+pad(w.m)+'-'+pad(w.d)+'T'+pad(w.h)+':'+pad(w.mi)};
 const DAYS=['dom','lun','mar','mer','gio','ven','sab'];
-const slotLabel=(fb,ms)=>{const w=fb.wall(ms,fb.DEFAULT_ZONE);return DAYS[w.wd]+' '+w.d+'/'+w.m+' · '+pad(w.h)+':'+pad(w.mi)};
+const slotLabel=(fb,ms)=>{const w=fb.wall(ms,slotZone(fb));return DAYS[w.wd]+' '+w.d+'/'+w.m+' · '+pad(w.h)+':'+pad(w.mi)};
 /* «Slot liberi» for the call dialog and the record forms: the next free slots in working hours, from the external calendars and the CRM.
    onPick(value) gets the 'YYYY-MM-DDTHH:mm' of an <input type=datetime-local> in ora italiana (read back with RadixCrmDates.fromInput). */
 function slotPicker({onPick}){
@@ -213,7 +215,7 @@ function slotPicker({onPick}){
  let busy=null,crm=[];
  function draw(){const fb=FB();list.replaceChildren();if(!fb){note.textContent='Slot non disponibili.';return}
   if(!busy){list.append(E('span','Cerco gli slot liberi…','cs-slots-wait'));return}
-  const slots=fb.freeSlots({busy:fb.merge(busy,crm),zone:fb.DEFAULT_ZONE,now:Date.now()+15*6e4,days:14,slot:len,buffer:h.buffer,hours:{start:h.start,end:h.end},weekdays:h.weekdays,limit:8,perDay:3,step:30});
+  const slots=fb.freeSlots({busy:fb.merge(busy,crm),zone:slotZone(fb),now:Date.now()+15*6e4,days:14,slot:len,buffer:h.buffer,hours:{start:h.start,end:h.end},weekdays:h.weekdays,limit:8,perDay:3,step:30});
   if(!slots.length)list.append(E('span','Nessuno slot libero nei prossimi 14 giorni nell’orario di lavoro.','cs-slots-wait'));
   for(const s of slots){const b=E('button',slotLabel(fb,s.start));b.type='button';b.setAttribute('aria-pressed','false');b.onclick=()=>{list.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');onPick(slotValue(fb,s.start))};list.append(b)}}
  (async()=>{

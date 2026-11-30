@@ -76,3 +76,20 @@ test('inputAt / fromInputMs: istante ↔ valore al minuto in ora italiana, per g
  assert.equal(D.fromInputMs('2026-10-23T09:30'),Date.parse('2026-10-23T07:30:00Z'));
  assert.equal(D.fromInputMs(''),null);assert.equal(D.fromInputMs('domani'),null);
 });
+
+// «Sales Orbis» outside Italy: the zone follows the device on the product, ora italiana everywhere else.
+{
+ const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
+ const file=path.join(__dirname,'..','sales','crm-dates-core.js');
+ const load=product=>{const src=require('node:fs').readFileSync(file,'utf8');const root={};if(product!==undefined)root.RadixCrmProduct={here:()=>product};
+  new Function('globalThis','module',src.replace(/typeof globalThis!=='undefined'\?globalThis:this/,'globalThis'))(root,undefined);return root.RadixCrmDates};
+ test('zone: ora italiana on RADIX and before the product is known, the device zone on Sales Orbis',()=>{
+  const at=Date.parse('2026-12-01T10:00:00Z');
+  assert.equal(load(false).zone(),'Europe/Rome');assert.equal(load(false).hm(at),'11:00');assert.equal(load(false).local(),false);
+  assert.equal(load(undefined).zone(),'Europe/Rome');
+  const D=load(true);assert.equal(D.zone(),Intl.DateTimeFormat().resolvedOptions().timeZone);
+  D.setZone('Europe/London');assert.equal(D.local(),true);assert.equal(D.hm(at),'10:00');assert.equal(D.toInput('2026-07-01T10:00:00Z'),'2026-07-01T11:00');
+  assert.deepEqual(D.fromInput('2026-12-01T15:00'),{value:'2026-12-01T15:00:00Z'});assert.equal(D.dayOf(Date.parse('2026-12-01T23:30:00Z')),'2026-12-01');
+  D.setZone('Not/AZone');assert.equal(D.zone(),Intl.DateTimeFormat().resolvedOptions().timeZone);
+ });
+}

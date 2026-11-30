@@ -30,7 +30,7 @@ function forecast(opportunities,stages){
 function closings(opportunities,stages,now){
   const byId=new Map((stages||[]).filter(Boolean).map(s=>[s.id,s]));
   const prob=v=>{if(v==null||v==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:null};
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome'}).format(now instanceof Date?now:new Date(now??Date.now()));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}).format(now instanceof Date?now:new Date(now??Date.now()));
   const ym=today.slice(0,7),months=[ym];for(let i=1;i<3;i++){const [y,m]=months[i-1].split('-').map(Number);months.push(m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0'))}
   const b=()=>({count:0,total:0,weighted:0});const r={overdue:b(),months:months.map(month=>({month,...b()})),later:b(),undated:b()};
   for(const o of opportunities||[]){if(!isOpen(o))continue;const v=Number(o.amount_cents)||0,p=prob(o.probability)??prob(byId.get(o.stage_id)?.probability)??0;

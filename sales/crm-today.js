@@ -159,7 +159,7 @@ async function render(){
  const a=app(),me=a.state.me||null,now=Date.now(),g=core.agenda(t.rows,now,me);
  busy=true;sec.querySelector(':scope>.td')?.remove();
  const root=E('div',undefined,'td');
- const day=new Date(now).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Rome'});
+ const day=new Date(now).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')});
  const top=E('div',undefined,'td-top');top.append(E('p',day.charAt(0).toUpperCase()+day.slice(1),'td-date'));
  top.append(E('p',[g.overdue.length+(g.overdue.length===1?' scaduta':' scadute'),g.today.length+' in scadenza oggi',me?g.mine+' assegnate a te':''].filter(Boolean).join(' · '),'td-sum'));
  root.append(top);

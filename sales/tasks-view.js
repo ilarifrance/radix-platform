@@ -95,9 +95,12 @@ function rail(d,g){const r=E('aside',undefined,'tv-rail');const h=E('div',undefi
   [['Nuova attività',()=>[...document.querySelectorAll('#tasks>.row button.primary')][0]?.click()],['Prepara email in Lead Intelligence','/lead-intelligence.html#email-studio'],['Apri il Copilota commerciale in Sales Orbit','/sales-orbit-higgsfield.html']].forEach(([t,a])=>{const el=typeof a==='string'?E('a',t):E('button',t);if(typeof a==='string')el.href=a;else{el.type='button';el.addEventListener('click',a)}q.append(el)});
   r.append(q);return r}
 
-let busy=false;
+let busy=false,known=null;
 async function render(){const sec=document.getElementById('tasks');if(!sec||!sec.classList.contains('rx-view')){document.documentElement.classList.remove('tv-on');return}
   const d=await window.RadixCrmData?.load();if(!d||!sec.isConnected)return;if(!window.RadixCrmForecast){later();return}const g=groups(d);
+  // A task just created opens the tab that lists it («Questa settimana» for tomorrow, «Senza data» with no date): nobody has to look for it.
+  const ids=new Set(d.tasks.map(t=>t.id));if(known&&!state.kanban){const fresh=d.tasks.filter(t=>!known.has(t.id)&&t.status!=='done');
+    if(fresh.length===1&&!g[state.tab].includes(fresh[0])){const k=['today','week','due','nodate'].find(x=>g[x].includes(fresh[0]));if(k)state.tab=k}}known=ids;
   busy=true;sec.querySelector(':scope>.tv')?.remove();
   const root=E('div',undefined,'tv');const main=E('div',undefined,'tv-main');
   const tabs=E('div',undefined,'tv-tabs');tabs.setAttribute('role','tablist');

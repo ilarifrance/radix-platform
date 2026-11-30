@@ -10,7 +10,7 @@ const REASONS=Object.freeze({unsubscribe:'Disiscrizione',bounce:'Rimbalzo',compl
 const REASON_HINTS=Object.freeze({unsubscribe:'ha chiesto di non ricevere più email (link, risposta o telefono)',bounce:'l’indirizzo non esiste o rifiuta le email',complaint:'ha segnalato una email come spam',manual:'escluso per scelta del team'});
 const reasonLabel=r=>REASONS[r]||String(r||'');
 const shortHash=h=>String(h||'').slice(0,12)+'…';
-const day=t=>{if(!t)return '';const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Rome'}):''};
+const day=t=>{if(!t)return '';const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}):''};
 const plausible=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||'').trim())&&String(v).trim().length<=254;
 // CSV of the list: hash, reason (code and label), source, date. Never an address. Semicolon-separated for Excel in Italian.
 function toCsv(rows){

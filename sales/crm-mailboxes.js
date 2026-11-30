@@ -13,7 +13,7 @@ const B=(text,fn,cls)=>{const b=E('button',text,cls);b.type='button';b.addEventL
 const app=()=>root.RadixSalesApp;
 const post=(entity,action,data)=>app().api(entity,{body:{workspace:app().state.workspace,entity,action,data}});
 async function run(label,fn){const a=app();if(a.state.busy)return false;a.lock(true);a.error('');a.notice(label);let ok=false;try{await fn();ok=true}catch(e){a.error(e.message||String(e))}finally{a.lock(false)}return ok}
-const when=t=>t?new Date(t).toLocaleString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}):'—';
+const when=t=>t?new Date(t).toLocaleString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}):'—';
 const STATUS={active:'Attiva',paused:'In pausa',error:'Ferma per errore'};
 const n=(k,one,many)=>k+' '+(k===1?one:many);
 const field=(label,input,hint)=>{const l=E('label',undefined,'crm-mb-field');l.append(E('span',label),input);if(hint)l.append(E('small',hint,'muted'));return l};

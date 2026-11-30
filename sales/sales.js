@@ -360,7 +360,7 @@ function openEditor(entity,row=null){
  const localInput=(key,label,value,required=false,slots=false)=>{const D=window.RadixCrmDates;
   if(!D){const input=addInput(key,label+' · UTC','text',value || '',required);input.placeholder='2026-10-10T14:30:00Z';fields.append(el('small','ISO UTC esplicito: YYYY-MM-DDTHH:mm:ssZ.'));return input;}
   const v=D.toInput(value);const input=addInput(key,label,'datetime-local',v,required);const box=fields.children[fields.children.length-1];box.className='editor-when';input.min='1900-01-01T00:00';input.max='9999-12-31T23:59';if(/T\d{2}:\d{2}:\d{2}$/.test(v))input.step='1';
-  const hint=el('small',required?'Ora italiana.':'Ora italiana. Lascia vuoto se non serve.');box.append(hint);
+  const hint=el('small',D.local&&D.local()?(required?'Ora locale.':'Ora locale. Lascia vuoto se non serve.'):(required?'Ora italiana.':'Ora italiana. Lascia vuoto se non serve.'));box.append(hint);
   if(!required){const clear=button('Togli la data',()=>{input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));},'editor-date-clear');hint.append(clear);}
   const C=window.RadixCrmCalendars;
   if(slots&&writable(entity)&&C?.slotPicker){const picker=C.slotPicker({onPick:p=>{const r=D.fromInput(p);if(!r.value)return;input.value=D.toInput(r.value);input.step='60';input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}});picker.classList.add('editor-slots');box.append(picker);}
@@ -434,7 +434,11 @@ function openEditor(entity,row=null){
   // A new task is mine unless I pick someone else: no more «Non assegnata» by oversight.
   addSelect('assignee_id','Assegnatario',references('members',row?.assignee_id),row?row.assignee_id:(state.me??''));
   addSelect('priority','Priorità *',priorities,row?.priority || 'normal',true);
-  localInput('due_at','Scadenza (opzionale)',row?.due_at,false,true);
+  // A new task gets a due date (today at 18:00, or tomorrow at 9:00 late in the day), so it shows up in «Oggi» or
+  // «Questa settimana» right after saving instead of hiding under «Senza data». «Togli la data» clears it.
+  const dueDefault=()=>{const D=window.RadixCrmDates;if(!D)return null;const now=D.inputAt(Date.now());if(!now)return null;
+   const r=D.fromInput(Number(now.slice(11,13))<17?now.slice(0,10)+'T18:00':D.addDays(now.slice(0,10),1)+'T09:00');return r.value||null};
+  localInput('due_at','Scadenza (opzionale)',row?row.due_at:dueDefault(),false,true);
   addSelect('opportunity_id','Opportunità collegata',references('opportunities',row?.opportunity_id),row?.opportunity_id);
   addSelect('status','Stato *',[['todo','Da svolgere'],['doing','In corso'],['done','Completata']],row?.status || 'todo',true);
  }
