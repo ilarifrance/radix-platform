@@ -112,8 +112,10 @@ PLIST
   launchctl bootstrap "gui/$(id -u)" "$AGENTS/$1.plist"
 }
 
-# Ogni ora: raccolta veloce + un giro di paper trading su conto simulato (nessun broker).
-write_plist $FAST fast "<key>StartInterval</key><integer>3600</integer>" "<string>hourly</string>"
+# Ogni ora al minuto 5: raccolta veloce + un giro di paper trading su conto simulato (nessun broker).
+# StartCalendarInterval e non StartInterval: il 30/11/2026 il timer a intervallo non e' piu' scattato per 13 ore con il Mac
+# in stop a coperchio chiuso (i job a orario fisso, come il giro vero al minuto 15, partono invece a ogni risveglio).
+write_plist $FAST fast "<key>StartCalendarInterval</key><dict><key>Minute</key><integer>5</integer></dict>" "<string>hourly</string>"
 write_plist $SLOW slow "<key>StartCalendarInterval</key><dict><key>Hour</key><integer>23</integer><key>Minute</key><integer>30</integer></dict>" \
   "<string>daily</string>"
 

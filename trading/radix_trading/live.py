@@ -38,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from . import alerts, earn, portfolio, universe
+from .collectors import kraken as kraken_public
 from .config import Settings, env_value
 from .store import Store
 
@@ -49,6 +50,7 @@ MAX_ORDERS_PER_RUN = 10
 TAKER_FEE = 0.008        # commissione Kraken Pro da taker al livello base: lo 0,80% pagato davvero il 30/10/2026
 STATUS_EVERY_HOURS = 3   # un riepilogo su Telegram ogni 3 ore (e al primo giro), oltre agli avvisi per ogni ordine
 STALE_HOURS = 6          # dati raccolti piu' vecchi di cosi' (raccolta ferma, Mac in stop): niente acquisti, solo vendite e stop
+REFRESH_HOURS = 2        # barre raccolte piu' vecchie di cosi': il giro vero le scarica da solo da Kraken prima di decidere
 LIMIT_HOURS = 6          # un ordine limite resta in coda al massimo 6 ore, poi la parte mancante va a mercato
 API = "https://api.kraken.com"
 
@@ -176,6 +178,22 @@ def data_age_hours(last_bar: datetime, now: datetime) -> float:
     return (now - last_bar).total_seconds() / 3600
 
 
+def refresh_bars(store: Store, fetch=None) -> dict:
+    """Barre orarie Kraken fresche quando la raccolta oraria e' ferma.
+
+    1/12/2026: il job launchd della raccolta (StartInterval 3600) non scattava con il Mac in stop a coperchio chiuso,
+    le barre erano vecchie di 12 ore e il giro vero, che invece parte a ogni risveglio, non poteva comprare.
+    Solo API pubblica, nessuna chiave; un simbolo che fallisce resta com'era e viene riferito nel rapporto."""
+    fetch = fetch or kraken_public.fetch_ohlc
+    out: dict[str, object] = {}
+    for sym in universe.FAST["symbols"]:
+        try:
+            out[sym] = store.upsert_bars("kraken", sym, "1h", fetch(sym, "1h"))
+        except Exception as e:
+            out[sym] = f"errore: {e}"
+    return out
+
+
 def _coin(symbol: str) -> str:
     return symbol.removesuffix("EUR").replace("XBT", "BTC")
 
@@ -287,7 +305,7 @@ def _cancel_pending(db, client: Kraken, pending: dict[str, dict], reason: str) -
 
 
 def step(store: Store, settings: Settings, client: Kraken | None = None, prova: bool = False,
-         now: datetime | None = None, send=alerts.send) -> dict:
+         now: datetime | None = None, send=alerts.send, fetch_bars=None) -> dict:
     if not prova and settings.mode != "live":
         raise PermissionError("Conto vero spento: serve RADIX_TRADING_MODE=live con la conferma di Francesco")
     now = now or datetime.now(timezone.utc)
@@ -301,6 +319,10 @@ def step(store: Store, settings: Settings, client: Kraken | None = None, prova: 
     client = client or client_from_env()
     limit_mode = (env_value("RADIX_TRADING_ORDERS") or "limit") != "market"
     weights, prices, last_bar = targets(store)
+    refreshed: dict[str, object] = {}
+    if data_age_hours(last_bar, now) > REFRESH_HOURS:   # raccolta oraria ferma: barre fresche prima di decidere
+        refreshed = refresh_bars(store, fetch_bars)
+        weights, prices, last_bar = targets(store)
     symbols = [s for s in universe.FAST["symbols"] if s in prices]
     info = client.pairs(symbols)
     try:
@@ -445,4 +467,4 @@ def step(store: Store, settings: Settings, client: Kraken | None = None, prova: 
         send(status_text(tag, now, equity, start, eur, held, prices, halted, pending, staked_eur))
     return {"prova": prova, "patrimonio": round(equity, 2), "inizio": round(start, 2), "euro": round(eur, 2),
             "fermo": halted, "pesi": {s: round(w, 4) for s, w in weights.items() if w}, "ordini": orders,
-            "dati_vecchi_ore": round(age, 1) if stale else 0}
+            "dati_vecchi_ore": round(age, 1) if stale else 0, "barre_aggiornate": refreshed}

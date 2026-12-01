@@ -94,6 +94,10 @@ def _store(up=True, end=None):
     return st
 
 
+def _no_bars(sym, tf):   # raccolta ancora ferma e rete assente: il giro non trova barre nuove
+    return pd.DataFrame()
+
+
 def _settings(tmp_path, mode="research"):
     return Settings(data_dir=tmp_path, mode=mode, kill_switch_file=tmp_path / "KILL_SWITCH")
 
@@ -185,12 +189,37 @@ def test_stale_collected_data_blocks_buys_but_not_the_stop(tmp_path, monkeypatch
     while now.hour % live.STATUS_EVERY_HOURS:                       # un'ora di riepilogo, dati vecchi di 10-12 ore
         now += timedelta(hours=1)
     k = FakeKraken({"ZEUR": 110.0}, quotes=QUOTES)
-    out = live.step(st, s, k, now=now, send=sent.append)
-    assert out["ordini"] == [] and k.limits == [] and out["dati_vecchi_ore"] >= 9
+    out = live.step(st, s, k, now=now, send=sent.append, fetch_bars=_no_bars)
+    assert out["ordini"] == [] and k.limits == [] and out["dati_vecchi_ore"] >= 9 and out["barre_aggiornate"]["XBTEUR"] == 0
     assert any("Dati di mercato vecchi" in m for m in sent)
     k2 = FakeKraken({"ZEUR": 20.0, "XXBT": 0.0004}, quotes=QUOTES)
-    out = live.step(st, s, k2, now=now, send=lambda m: None)
+    out = live.step(st, s, k2, now=now, send=lambda m: None, fetch_bars=_no_bars)
     assert out["fermo"] and k2.orders == [("XBTEUR", "sell", 0.0004, False)]   # lo stop vende anche con dati vecchi
+
+
+def test_live_refreshes_stale_bars_from_kraken_before_deciding(tmp_path, monkeypatch):
+    # 1/12/2026: raccolta oraria ferma da 13 ore (launchd StartInterval non scatta con il Mac in stop): il giro vero
+    # scarica da solo le barre Kraken mancanti e decide su dati freschi; i simboli che falliscono restano com'erano
+    monkeypatch.setenv("RADIX_TRADING_LIVE_CONFIRMED", "si-confermo-denaro-reale")
+    _fixed_weights(monkeypatch)
+    now = pd.Timestamp.now(tz="UTC").floor("h")
+    old = now - pd.Timedelta(hours=13)
+    st, s = _store(end=old), _settings(tmp_path, mode="live")
+
+    def fetch(sym, tf):
+        assert tf == "1h"
+        if sym not in ("XBTEUR", "ETHEUR"):
+            raise RuntimeError("rete assente")
+        last = st.load_bars("kraken", sym, "1h")["close"].iloc[-1]
+        idx = pd.date_range(old + pd.Timedelta(hours=1), now, freq="h")
+        return pd.DataFrame({"open": last, "high": last, "low": last, "close": last, "volume": 1.0}, index=idx)
+
+    k = FakeKraken({"ZEUR": 110.0}, quotes=QUOTES)
+    out = live.step(st, s, k, now=now.to_pydatetime() + timedelta(minutes=15), send=lambda m: None, fetch_bars=fetch)
+    assert out["dati_vecchi_ore"] == 0 and out["barre_aggiornate"]["XBTEUR"] == 13
+    assert out["barre_aggiornate"]["SOLEUR"] == "errore: rete assente"
+    assert k.limits and all(side == "buy" for _, side, *_ in k.limits)   # dati freschi: la regola compra di nuovo
+    assert st.last_bar("kraken", "XBTEUR", "1h") == now
 
 
 def test_kill_switch_blocks_orders(tmp_path):
