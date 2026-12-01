@@ -86,3 +86,7 @@ html[data-product] a[href*="control-center"], html[data-product] a[href^="https:
    browser painted it as a column of raw links («scritte strane» on every page change). If the script never runs, it shows after 4 s. */
 aside:has(+script[src="/sales/sales-nav.js"]):not(.sx-side){visibility:hidden;animation:sx-reveal 0s 4s forwards}
 @keyframes sx-reveal{to{visibility:visible}}
+
+/* Sales Orbis: a feature the plan does not include stays in the menu, marked «Non attivo». */
+a.sx-link.sx-off{opacity:.62}
+a.sx-link .sx-badge{margin-left:auto;padding:1px 7px;border-radius:999px;border:1px solid currentColor;font-size:10.5px;font-weight:600;line-height:1.5;white-space:nowrap;opacity:.85}

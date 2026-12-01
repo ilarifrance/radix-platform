@@ -60,9 +60,10 @@ test('db.js plan: only a workspace id and a known plan', () => {
 test('pages: the menu drops Lead Intelligence without it, the Copilota button goes with «completo», the settings show the limits', () => {
   const nav = read('sales/sales-nav.js');
   assert.match(nav, /NO_LEAD = \['completo', 'avanzato'\]/);
-  assert.match(nav, /!\(baseOnly && it\.href === LEAD\)/);
+  assert.match(nav, /function markLead\(root\)/);
+  assert.match(nav, /b\.textContent = 'Non abilitato'/);
   assert.match(nav, /setAttribute\('data-plan', plan\)/);
-  assert.match(read('sales/crm-copilot.css'), /html\[data-product\]\[data-plan="completo"\] \.cc-fab\{display:none!important\}/);
+  assert.match(read('sales/crm-copilot.css'), /html\[data-product\]\[data-plan="completo"\] \.cc-fab\{opacity:\.6\}/);
   assert.match(read('sales/sales.js'), /localStorage\.setItem\('rx-ws-plan',plan\)/);
   const st = read('shell/settings.js');
   assert.match(st, /if\(PRODUCT\)out\.append\(await planCard\(\)\)/);

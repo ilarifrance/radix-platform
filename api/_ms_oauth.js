@@ -12,6 +12,9 @@ const SCOPE='offline_access https://graph.microsoft.com/Mail.Send https://graph.
 // reconnected mailbox can be read. Sending keeps refreshing with SCOPE alone: a mailbox connected before Mail.Read was
 // asked keeps sending; reading it answers «ricollega la casella».
 const READ_SCOPE='offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
+// Calendar in both directions (api/_sales_ms_calendar.js): Calendars.ReadWrite is asked at sign-in too. A mailbox connected
+// before it was asked keeps sending and reading mail; the calendar answers «ricollega la casella».
+const CAL_SCOPE=READ_SCOPE+' https://graph.microsoft.com/Calendars.ReadWrite';
 const STATE_TTL=10*60e3;
 const configured=env=>!!(env&&env.MS_CLIENT_ID&&env.MS_CLIENT_SECRET);
 const tenantOf=env=>/^[0-9a-f-]{36}$/i.test(String(env.MS_TENANT_ID||''))||/^[a-z0-9.-]+\.[a-z]+$/i.test(String(env.MS_TENANT_ID||''))?String(env.MS_TENANT_ID):'organizations';
@@ -30,7 +33,7 @@ function verifyState(secret,state,now=Date.now()){
  return p&&typeof p==='object'&&Number.isFinite(p.exp)&&p.exp>now?p:null;
 }
 function authorizeUrl(env,{redirectUri,state,loginHint}){
- const q=new URLSearchParams({client_id:env.MS_CLIENT_ID,response_type:'code',redirect_uri:redirectUri,response_mode:'query',scope:READ_SCOPE,state,prompt:'select_account'});
+ const q=new URLSearchParams({client_id:env.MS_CLIENT_ID,response_type:'code',redirect_uri:redirectUri,response_mode:'query',scope:CAL_SCOPE,state,prompt:'select_account'});
  if(loginHint)q.set('login_hint',loginHint);
  return 'https://login.microsoftonline.com/'+encodeURIComponent(tenantOf(env))+'/oauth2/v2.0/authorize?'+q.toString();
 }
@@ -47,9 +50,39 @@ async function token(env,params,fetchImpl=fetch,scope=SCOPE){
  }
  return {access_token:j.access_token,refresh_token:j.refresh_token||null,expires_in:Number(j.expires_in)||3600};
 }
-const exchangeCode=(env,{code,redirectUri},f)=>token(env,{grant_type:'authorization_code',code,redirect_uri:redirectUri},f,READ_SCOPE);
+const exchangeCode=(env,{code,redirectUri},f)=>token(env,{grant_type:'authorization_code',code,redirect_uri:redirectUri},f,CAL_SCOPE);
 const refresh=(env,refreshToken,f)=>token(env,{grant_type:'refresh_token',refresh_token:refreshToken},f);
 const refreshRead=(env,refreshToken,f)=>token(env,{grant_type:'refresh_token',refresh_token:refreshToken},f,READ_SCOPE);
+const refreshCal=(env,refreshToken,f)=>token(env,{grant_type:'refresh_token',refresh_token:refreshToken},f,CAL_SCOPE);
+/* The signed-in person's Outlook calendar. Events written by the CRM carry the record they come from in a named extended
+   property, so a later change or removal finds the same event without a column in the database. */
+const CAL_PROP='String {7a4f2c1e-5b3d-4e8a-9c6f-2d1b0a9e8c7f} Name SalesRecord';
+async function graphSend(accessToken,method,path,body,fetchImpl){
+ let r;try{r=await fetchImpl('https://graph.microsoft.com/v1.0'+path,{method,headers:{Authorization:'Bearer '+accessToken,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})})}catch{throw new MsError('Microsoft non raggiungibile in questo momento.','EMSNET')}
+ if(r.status===204)return {};
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const msg=clean((j.error&&(j.error.message||j.error.code))||('HTTP '+r.status));throw new MsError(r.status===401||r.status===403?'Microsoft non permette di usare il calendario: ricollega la casella e accetta l’accesso al calendario.':'Microsoft ha rifiutato il calendario: '+msg,r.status===401||r.status===403?'EREAD':'EMS',r.status)}
+ return j}
+const utc=x=>{const t=Date.parse(String(x?.dateTime||'')+(/[zZ]|[+-]\d\d:?\d\d$/.test(String(x?.dateTime||''))?'':'Z'));return Number.isFinite(t)?t:null};
+// Events between from and to (ms), as busy intervals: {start,end,allDay,summary}. Cancelled and «free» ones are left out.
+async function listEvents(accessToken,{from,to},fetchImpl=fetch){
+ const q=new URLSearchParams({startDateTime:new Date(from).toISOString(),endDateTime:new Date(to).toISOString(),$select:'subject,start,end,isAllDay,showAs,isCancelled',$orderby:'start/dateTime',$top:'500'});
+ const j=await graphSend(accessToken,'GET','/me/calendarView?'+q.toString(),null,(u,o)=>fetchImpl(u,{...o,headers:{...o.headers,Prefer:'outlook.timezone="UTC"'}}));
+ const out=[];for(const e of Array.isArray(j.value)?j.value:[]){if(e.isCancelled||e.showAs==='free')continue;const start=utc(e.start),end=utc(e.end);if(start==null||end==null||!(end>start))continue;out.push({start,end,allDay:!!e.isAllDay,summary:String(e.subject||'').slice(0,200)})}
+ return out}
+async function findEvent(accessToken,key,fetchImpl=fetch){
+ const q=new URLSearchParams({$filter:"singleValueExtendedProperties/Any(ep: ep/id eq '"+CAL_PROP+"' and ep/value eq '"+String(key).replace(/'/g,"''")+"')",$select:'id',$top:'1'});
+ const j=await graphSend(accessToken,'GET','/me/events?'+q.toString(),null,fetchImpl);
+ const id=j.value&&j.value[0]&&j.value[0].id;return typeof id==='string'&&id?id:null}
+// Creates the event of a record, or moves the one already there. start: ms; minutes: its length.
+async function putEvent(accessToken,{key,title,start,minutes,note},fetchImpl=fetch){
+ const body={subject:String(title||'').slice(0,250),start:{dateTime:new Date(start).toISOString().slice(0,19),timeZone:'UTC'},end:{dateTime:new Date(start+minutes*60e3).toISOString().slice(0,19),timeZone:'UTC'},body:{contentType:'Text',content:String(note||'').slice(0,4000)}};
+ const id=await findEvent(accessToken,key,fetchImpl);
+ if(id){await graphSend(accessToken,'PATCH','/me/events/'+encodeURIComponent(id),body,fetchImpl);return 'updated'}
+ await graphSend(accessToken,'POST','/me/events',{...body,singleValueExtendedProperties:[{id:CAL_PROP,value:String(key)}]},fetchImpl);return 'created'}
+async function deleteEvent(accessToken,key,fetchImpl=fetch){
+ const id=await findEvent(accessToken,key,fetchImpl);if(!id)return 'none';
+ await graphSend(accessToken,'DELETE','/me/events/'+encodeURIComponent(id),null,fetchImpl);return 'removed'}
 // The signed-in account: its address is the sender of every email.
 async function me(accessToken,fetchImpl=fetch){
  const r=await fetchImpl('https://graph.microsoft.com/v1.0/me?$select=displayName,mail,userPrincipalName',{headers:{Authorization:'Bearer '+accessToken}}).catch(()=>null);
@@ -93,4 +126,4 @@ async function getMessage(accessToken,id,fetchImpl=fetch){
 // The refresh token lives in the oauth_* columns, encrypted like a password (same envelope, same binding).
 const sealToken=(tokenText,workspace,id,env)=>{const e=mcrypto.encrypt(tokenText,{workspace,id},env);return {oauth_ciphertext:e.password_ciphertext,oauth_iv:e.password_iv,oauth_tag:e.password_tag}};
 const openToken=(row,env)=>mcrypto.decrypt({workspace_id:row.workspace_id,id:row.id,password_ciphertext:row.oauth_ciphertext,password_iv:row.oauth_iv,password_tag:row.oauth_tag},env);
-module.exports={SCOPE,READ_SCOPE,FOLDERS,configured,tenantOf,redirectOf,signState,verifyState,authorizeUrl,exchangeCode,refresh,refreshRead,listMessages,getMessage,me,sendMail,sealToken,openToken,MsError};
+module.exports={SCOPE,READ_SCOPE,CAL_SCOPE,CAL_PROP,refreshCal,listEvents,findEvent,putEvent,deleteEvent,FOLDERS,configured,tenantOf,redirectOf,signState,verifyState,authorizeUrl,exchangeCode,refresh,refreshRead,listMessages,getMessage,me,sendMail,sealToken,openToken,MsError};

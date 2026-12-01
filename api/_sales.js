@@ -11,6 +11,7 @@ const unsubscribe=require('./_sales_unsubscribe');
 const calendarFeed=require('./_sales_calendar_feed');
 // «Calendari esterni» (018): each person's own Outlook / Google iCal links, private to them; busy time and free slots.
 const calendars=require('./_sales_calendars');
+const msCalendar=require('./_sales_ms_calendar');
 const clicks=require('./_sales_clicks');
 const importToken=require('./_lead_import_token');
 // Contact form of the Studio Sito sites (api/_site_form.js): public, its own per-site token, writes a contact and a note.
@@ -313,6 +314,12 @@ function createHandler({getSessionUser,getStore}){
      if(c.entity==='lead_import_token')return res.status(200).json(importToken.sign({uid:user.uid,workspace:c.workspace},process.env.JWT_SECRET));
      if(c.entity==='site_form_token')return res.status(200).json(siteForm.sign({uid:user.uid,workspace:c.workspace,site:c.data.site},process.env.JWT_SECRET));
      if(c.entity==='unsubscribe_links'){const secret=unsubscribe.secretOf(process.env),l=await unsubscribe.linksOf(store.sql,c.workspace,c.data.contacts,secret);return res.status(200).json({links:l.links,opted_out:l.opted_out,...(c.data.urls?{clicks:await clicks.links(store.sql,c.workspace,c.data.contacts,c.data.campaign,c.data.urls,secret),urls:c.data.urls}:{})})}
+     // Tasks and planned calls / meetings also go to the Outlook calendar of whoever connected one (never blocks the save).
+     if(['tasks','interactions'].includes(c.entity)){
+       const row=await store.command(c,user.uid),rid=(row&&typeof row.id==='string'&&row.id)||c.data?.id;
+       const cal=store.sql?await msCalendar.sync(store.sql,{workspace:c.workspace,entity:c.entity,id:rid,actor:user.uid}):null;
+       return res.status(200).json({rows:[row],...(cal?{calendar:cal}:{})});
+     }
      return res.status(200).json({rows:[await (c.entity==='lead_lists'?store.leadLists.command(c,user.uid):c.entity==='lead_contact_jobs'?store.leadContactJobs.command(c,user.uid):c.entity==='lead_growth_projects'?store.growthProjects.command(c,user.uid):c.entity==='members'?store.memberCommand(c,user.uid):store.command(c,user.uid))]});
    }
    if(c.customFields)return res.status(200).json({rows:await store.customFields.read(c,user.uid)});

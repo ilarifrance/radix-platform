@@ -71,8 +71,17 @@
   // The first visit learns the plan after the menu is built: the link goes away then.
   window.addEventListener('rx-ws-plan', function (e) {
     setPlan(e.detail);
-    [].slice.call(document.querySelectorAll('a.sx-link[href="' + LEAD + '"]')).forEach(function (a) { a.hidden = baseOnly; });
+    markLead(document);
   });
+  // Without Lead Intelligence in the plan the link stays, marked «Non attivo» (Francesco, 1/12): people see what exists.
+  function markLead(root) {
+    [].slice.call(root.querySelectorAll('a.sx-link[href="' + LEAD + '"]')).forEach(function (a) {
+      var b = a.querySelector('.sx-badge');
+      a.classList.toggle('sx-off', baseOnly);
+      if (baseOnly && !b) { b = document.createElement('span'); b.className = 'sx-badge'; b.textContent = 'Non abilitato'; a.append(b); }
+      if (!baseOnly && b) b.remove();
+    });
+  }
   var LOGOUT = { href: '/crm?esci=1', text: 'Esci', ic: 'person', logout: true };
   // Sales Orbis menu (Francesco, 17/11): no «Oggi» (Attività covers it; the #today page still opens from a link),
   // «Assistenza» at the end of the Sales group. RADIX keeps its menu as it is.
@@ -146,7 +155,7 @@
       var CAMPAIGNS = '/sales-growth-campaigns.html';
       var items = g.items.slice();
       // On the product only its own pages: no Sales Orbit globe and no RADIX guide (pageAllowed in crm-product.js).
-      if (product) items = items.filter(function (it) { return !it.external && P.pageAllowed(it.href.split(/[?#]/)[0]) && !(baseOnly && it.href === LEAD) && PRODUCT_HIDDEN.indexOf(it.href) < 0; });
+      if (product) items = items.filter(function (it) { return !it.external && P.pageAllowed(it.href.split(/[?#]/)[0]) && PRODUCT_HIDDEN.indexOf(it.href) < 0; });
       // On the product «Assistenza» is used less than the rest: last in its group (Francesco, 17/11).
       if (product) items = items.map(function (it) { return it.href === '/sales-orbit-higgsfield.html' ? { href: it.href, text: 'Home', ic: it.ic } : it; });
       if (product) items = items.map(function (it) { return it.href === CAMPAIGNS ? { href: CRM + '#campagne', text: it.text, ic: it.ic } : it; });
@@ -162,6 +171,7 @@
       frag.append(box);
     });
     if (product) more(frag);
+    markLead(frag);
     nav.append(frag);
   }
   // Sales Orbis: a short menu. The pages opened less often go under «Altro», closed until one of them is the current page
@@ -228,8 +238,8 @@
     var box = document.createElement('section'); box.className = 'sx-access'; box.setAttribute('role', 'status');
     var orb = document.createElement('span'); orb.className = 'sx-access-orb'; orb.setAttribute('aria-hidden', 'true');
     var txt = document.createElement('div');
-    var h = document.createElement('h2'); h.textContent = 'Lead Intelligence è nel piano Extreme';
-    var p = document.createElement('p'); p.textContent = 'Il piano di questo workspace non comprende la ricerca dei lead. Chiedi all’owner del workspace di passare a Extreme.';
+    var h = document.createElement('h2'); h.textContent = 'Lead Intelligence non è attiva';
+    var p = document.createElement('p'); p.textContent = 'La ricerca dei lead non è attiva in questo workspace. Per attivarla scrivi a support@salesorbis.com.';
     txt.append(h, p);
     var act = document.createElement('div'); act.className = 'sx-access-actions';
     var back = document.createElement('a'); back.href = ROOT; back.textContent = 'Torna al CRM'; act.append(back);

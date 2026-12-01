@@ -41,10 +41,15 @@ function build(){
  panel.append(head,note,log,chips,form);document.body.append(panel);
  $('workspace')?.addEventListener('change',()=>{messages=[];log.replaceChildren()});
 }
-function open(question){if(!panel)build();if(!panel.open)panel.showModal();if(question)ask(question);else input.focus()}
+// Sales Orbis without the Copilota in the plan: the button stays and says so (Francesco, 1/12).
+const off=()=>document.documentElement.hasAttribute('data-product')&&document.documentElement.getAttribute('data-plan')==='completo';
+function offNote(){let n=document.querySelector('.cc-off');if(!n){n=E('div','Il Copilota AI non è attivo in questo workspace. Per attivarlo scrivi a support@salesorbis.com.','cc-off');n.setAttribute('role','status');document.body.append(n)}n.hidden=false;clearTimeout(offNote.t);offNote.t=setTimeout(()=>{n.hidden=true},6000)}
+function open(question){if(off()){css();offNote();return}if(!panel)build();if(!panel.open)panel.showModal();if(question)ask(question);else input.focus()}
 // On phones only the icon shows (crm-copilot.css): the name stays in aria-label and title.
 function fab(){if(document.querySelector('.cc-fab'))return;css();const b=E('button',undefined,'cc-fab');b.type='button';b.setAttribute('aria-label','Copilota AI');b.title='Copilota AI';
- const i=E('span','✦','cc-fab-icon');i.setAttribute('aria-hidden','true');b.append(i,E('span','Copilota AI','cc-fab-label'));b.onclick=()=>open();document.body.append(b)}
+ const i=E('span','✦','cc-fab-icon');i.setAttribute('aria-hidden','true');b.append(i,E('span',off()?'Copilota AI · non attivo':'Copilota AI','cc-fab-label'));b.onclick=()=>open();document.body.append(b)}
+// The plan can arrive after the button is built (first visit): the label follows it.
+window.addEventListener('rx-ws-plan',()=>setTimeout(()=>{const l=document.querySelector('.cc-fab .cc-fab-label');if(l)l.replaceWith(E('span',off()?'Copilota AI · non attivo':'Copilota AI','cc-fab-label'))},0));
 window.RadixCrmCopilot={open};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fab);else fab();
 })();

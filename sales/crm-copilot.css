@@ -41,5 +41,8 @@ html[data-rx-regia] body:has(>.cc-fab){padding-bottom:132px}
 .cc-chips button{display:inline-block;width:auto;margin:0}
 .cc-form textarea{height:58px;min-height:0;width:auto}
 .cc-form button{align-self:stretch;height:auto;margin:0}
-/* Sales Orbis «Completo» plan (sales/sales-nav.js sets html[data-plan]): no Copilota, so no button. */
-html[data-product][data-plan="completo"] .cc-fab{display:none!important}
+/* Sales Orbis «Completo» plan (sales/sales-nav.js sets html[data-plan]): the Copilota button stays, marked «non attivo». */
+html[data-product][data-plan="completo"] .cc-fab{opacity:.6}
+
+.cc-off{position:fixed;right:20px;bottom:84px;z-index:60;max-width:300px;padding:12px 14px;border-radius:12px;background:#0f172a;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(15,23,42,.25)}
+.cc-off[hidden]{display:none}

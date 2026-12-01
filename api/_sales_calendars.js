@@ -11,6 +11,7 @@ const {randomUUID}=require('node:crypto');
 const scrypto=require('./_calendar_sources_crypto');
 const cfetch=require('./_calendar_fetch');
 const fb=require('../sales/crm-freebusy-core.js');
+const msCalendar=require('./_sales_ms_calendar');
 class CalendarError extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(s,m)=>{throw new CalendarError(s,m)};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -75,7 +76,13 @@ async function handle(c,ctx){
  const {sql,user}=ctx,env=ctx.env||process.env,fetchIcs=ctx.fetchIcs||cfetch.fetchIcs;
  if(!Number.isInteger(user)||user<1)fail(401,'Accedi con il tuo account RADIX.');
  try{
-  if(c.entity==='calendar_sources'&&!c.action)return {rows:await sql(`SELECT ${PUBLIC} FROM sales_calendar_sources WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id`,[c.workspace,user])};
+  if(c.entity==='calendar_sources'&&!c.action){
+   const rows=await sql(`SELECT ${PUBLIC} FROM sales_calendar_sources WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id`,[c.workspace,user]);
+   // The person's own Microsoft 365 mailbox, if any: its Outlook calendar is read and written (api/_sales_ms_calendar.js).
+   let microsoft=null;
+   try{const m=await sql("SELECT from_email FROM sales_mailboxes WHERE workspace_id=$1 AND created_by=$2 AND provider='microsoft' AND oauth_ciphertext IS NOT NULL ORDER BY id LIMIT 1",[c.workspace,user]);if(m[0])microsoft={address:m[0].from_email}}catch{microsoft=null}
+   return microsoft?{rows,microsoft}:{rows};
+  }
   if(c.entity==='calendar_busy'){
    const rows=await sql('SELECT workspace_id,id,user_id,label,show_details,url_ciphertext,url_iv,url_tag,updated_at::text AS updated_at FROM sales_calendar_sources WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id LIMIT '+MAX_SOURCES,[c.workspace,user]);
    const out=[],sources=[];
@@ -83,6 +90,9 @@ async function handle(c,ctx){
     if(got.error){sources.push({id:r.id,status:'error',error:got.error});return}
     let busy;try{busy=fb.busy(got.text,{from:c.from,to:c.to,zone:fb.DEFAULT_ZONE,details:r.show_details})}catch{sources.push({id:r.id,status:'error',error:'Calendario non interpretabile.'});return}
     sources.push({id:r.id,status:'ok'});for(const b of busy.slice(0,2000))out.push({...b,source:r.id})}));
+   // The Outlook calendar of a mailbox the person connected with Microsoft 365 (read and write, api/_sales_ms_calendar.js).
+   const ms=await (ctx.msBusy||msCalendar.busy)(sql,{workspace:c.workspace,user,from:c.from,to:c.to,env});
+   if(ms){sources.push(ms.source);for(const b of ms.rows.slice(0,2000))out.push({...b,source:'microsoft'})}
    out.sort((a,b)=>a.start-b.start||a.end-b.end);
    return {rows:out,sources};
   }
