@@ -4,11 +4,11 @@
   "private": true,
   "description": "RADIX Agentic Platform — team AI pipeline with shared Postgres-backed state and real accounts.",
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.135.0",
     "@neondatabase/serverless": "^0.10.4",
-    "xlsx": "^0.18.5",
-    "nodemailer": "^6.9.14",
     "mammoth": "^1.8.0",
+    "nodemailer": "10.6.0",
     "pdf-parse": "^1.1.1",
-    "@anthropic-ai/sdk": "^0.135.0"
+    "xlsx": "^0.18.5"
   }
 }
