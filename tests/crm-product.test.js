@@ -84,3 +84,17 @@ test('settings on the product: CRM menu, no RADIX services or billing',()=>{
   assert.equal(C.sectionFromHash('#collegamenti',true),'profilo');
   assert.equal(C.sectionFromHash('#collegamenti',false),'collegamenti');
 });
+
+test('public pages of the product: about, privacy and terms are served and say how Google data is used',()=>{
+  const v=JSON.parse(read('vercel.json')),re=sourceRe(P.redirectSource());
+  for(const n of ['about','privacy','terms']){
+    assert.ok(!re.test('/'+n),'served: /'+n);
+    assert.ok(v.rewrites.some(r=>r.source==='/'+n&&r.destination==='/sales/legal/'+n+'.html'),n);
+    const h=read('sales/legal/'+n+'.html');
+    assert.match(h,/default-src 'none'/);assert.doesNotMatch(h,/<script/i);assert.doesNotMatch(h,/RADIX/);
+    for(const l of ['/privacy','/terms'])assert.ok(h.includes('href="'+l+'"'),n+' links '+l);
+  }
+  const p=read('sales/legal/privacy.html');
+  assert.match(p,/Google API Services User Data Policy/);assert.match(p,/Limited Use/);
+  for(const s of ['gmail.send','calendar.events'])assert.ok(p.includes(s)&&read('api/_google_oauth.js').includes(s),s);
+});
