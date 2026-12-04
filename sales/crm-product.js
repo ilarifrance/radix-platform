@@ -32,7 +32,7 @@
   // The CRM itself is /crm only: /radix-sales.html goes there (no «radix» in the customer's address bar).
   var PAGES = Object.freeze(['crm', 'sales-orbit-higgsfield.html', 'sales-pipeline-premium.html', 'sales-posta.html', 'sales-vendite.html',
     'lead-intelligence.html', 'sales-linkedin.html', 'sales-growth-campaigns.html', 'sales-growth-projects.html',
-    'impostazioni.html', 'about', 'privacy', 'terms', 'manifest.webmanifest', 'sales-orbis.webmanifest', 'favicon.ico', 'robots.txt']);
+    'impostazioni.html', 'about', 'privacy', 'terms', 'dpa', 'manifest.webmanifest', 'sales-orbis.webmanifest', 'favicon.ico', 'robots.txt']);
   // Folders of code and icons the pages load. api/ is open here because every endpoint checks itself (API below).
   var ASSET_PREFIXES = Object.freeze(['sales/', 'lib/', 'shell/', 'api/', '.well-known/']);
   // /api endpoints the CRM pages call (auth, the CRM itself, its AI, email sending, file import, Microsoft mailbox

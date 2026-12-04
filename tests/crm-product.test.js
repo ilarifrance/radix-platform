@@ -87,13 +87,23 @@ test('settings on the product: CRM menu, no RADIX services or billing',()=>{
 
 test('public pages of the product: about, privacy and terms are served and say how Google data is used',()=>{
   const v=JSON.parse(read('vercel.json')),re=sourceRe(P.redirectSource());
-  for(const n of ['about','privacy','terms']){
+  for(const n of ['about','privacy','terms','dpa']){
     assert.ok(!re.test('/'+n),'served: /'+n);
     assert.ok(v.rewrites.some(r=>r.source==='/'+n&&r.destination==='/sales/legal/'+n+'.html'),n);
     const h=read('sales/legal/'+n+'.html');
     assert.match(h,/default-src 'none'/);assert.doesNotMatch(h,/<script/i);assert.doesNotMatch(h,/RADIX/);
     for(const l of ['/privacy','/terms'])assert.ok(h.includes('href="'+l+'"'),n+' links '+l);
   }
+  // The Italian texts sit beside the English ones, say the same things and link each other.
+  for(const n of ['privacy','terms','dpa']){
+    const it=read('sales/legal/it/'+n+'.html'),en=read('sales/legal/'+n+'.html');
+    assert.match(it,/<html lang="it">/);assert.doesNotMatch(it,/<script/i);assert.doesNotMatch(it,/RADIX/);
+    assert.ok(en.includes('href="/sales/legal/it/'+n+'.html"')&&it.includes('href="/'+n+'"'),n+': each language links the other');
+    assert.equal((it.match(/<h2/g)||[]).length,(en.match(/<h2/g)||[]).length,n+': same sections in both languages');
+    assert.ok(!re.test('/sales/legal/it/'+n+'.html'),'served: italian '+n);
+  }
+  for(const f of ['sales/legal/terms.html','sales/legal/it/terms.html']){const t=read(f);assert.match(t,/1341/);assert.match(t,/1229/)}
+  for(const f of ['sales/legal/dpa.html','sales/legal/it/dpa.html']){const t=read(f);for(const s of ['Vercel','Neon','Anthropic'])assert.ok(t.includes(s),f+' lists '+s)}
   const p=read('sales/legal/privacy.html');
   assert.match(p,/Google API Services User Data Policy/);assert.match(p,/Limited Use/);
   for(const s of ['gmail.send','calendar.events'])assert.ok(p.includes(s)&&read('api/_google_oauth.js').includes(s),s);

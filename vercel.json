@@ -12,7 +12,7 @@
       "permanent": false
     },
     {
-      "source": "/:path((?!(?:crm|sales-orbit-higgsfield\\.html|sales-pipeline-premium\\.html|sales-posta\\.html|sales-vendite\\.html|lead-intelligence\\.html|sales-linkedin\\.html|sales-growth-campaigns\\.html|sales-growth-projects\\.html|impostazioni\\.html|about|privacy|terms|manifest\\.webmanifest|sales-orbis\\.webmanifest|favicon\\.ico|robots\\.txt)$|(?:sales/|lib/|shell/|api/|\\.well-known/)).+)",
+      "source": "/:path((?!(?:crm|sales-orbit-higgsfield\\.html|sales-pipeline-premium\\.html|sales-posta\\.html|sales-vendite\\.html|lead-intelligence\\.html|sales-linkedin\\.html|sales-growth-campaigns\\.html|sales-growth-projects\\.html|impostazioni\\.html|about|privacy|terms|dpa|manifest\\.webmanifest|sales-orbis\\.webmanifest|favicon\\.ico|robots\\.txt)$|(?:sales/|lib/|shell/|api/|\\.well-known/)).+)",
       "has": [
         {
           "type": "host",
@@ -58,6 +58,10 @@
     {
       "source": "/terms",
       "destination": "/sales/legal/terms.html"
+    },
+    {
+      "source": "/dpa",
+      "destination": "/sales/legal/dpa.html"
     },
     {
       "source": "/api/buffer",
