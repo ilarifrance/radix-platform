@@ -34,7 +34,7 @@
     'lead-intelligence.html', 'sales-linkedin.html', 'sales-growth-campaigns.html', 'sales-growth-projects.html',
     'impostazioni.html', 'manifest.webmanifest', 'sales-orbis.webmanifest', 'favicon.ico', 'robots.txt']);
   // Folders of code and icons the pages load. api/ is open here because every endpoint checks itself (API below).
-  var ASSET_PREFIXES = Object.freeze(['sales/', 'lib/', 'shell/', 'api/']);
+  var ASSET_PREFIXES = Object.freeze(['sales/', 'lib/', 'shell/', 'api/', '.well-known/']);
   // /api endpoints the CRM pages call (auth, the CRM itself, its AI, email sending, file import, Microsoft mailbox
   // sign-in) and the integration services among /api/integrations/* they need; admin (ADMIN_SECRET header only) sets up
   // the product's own database and accounts. Everything else is RADIX only.
