@@ -80,7 +80,7 @@ async function handle(c,ctx){
    const rows=await sql(`SELECT ${PUBLIC} FROM sales_calendar_sources WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id`,[c.workspace,user]);
    // The person's own Microsoft 365 mailbox, if any: its Outlook calendar is read and written (api/_sales_ms_calendar.js).
    let microsoft=null;
-   try{const m=await sql("SELECT from_email FROM sales_mailboxes WHERE workspace_id=$1 AND created_by=$2 AND provider='microsoft' AND oauth_ciphertext IS NOT NULL ORDER BY id LIMIT 1",[c.workspace,user]);if(m[0])microsoft={address:m[0].from_email}}catch{microsoft=null}
+   try{const m=await sql("SELECT from_email,provider FROM sales_mailboxes WHERE workspace_id=$1 AND created_by=$2 AND provider IN ('microsoft','google') AND oauth_ciphertext IS NOT NULL ORDER BY (provider='microsoft') DESC,id LIMIT 1",[c.workspace,user]);if(m[0])microsoft={address:m[0].from_email,provider:m[0].provider}}catch{microsoft=null}
    return microsoft?{rows,microsoft}:{rows};
   }
   if(c.entity==='calendar_busy'){
@@ -92,7 +92,7 @@ async function handle(c,ctx){
     sources.push({id:r.id,status:'ok'});for(const b of busy.slice(0,2000))out.push({...b,source:r.id})}));
    // The Outlook calendar of a mailbox the person connected with Microsoft 365 (read and write, api/_sales_ms_calendar.js).
    const ms=await (ctx.msBusy||msCalendar.busy)(sql,{workspace:c.workspace,user,from:c.from,to:c.to,env});
-   if(ms){sources.push(ms.source);for(const b of ms.rows.slice(0,2000))out.push({...b,source:'microsoft'})}
+   if(ms){sources.push(ms.source);for(const b of ms.rows.slice(0,2000))out.push({...b,source:ms.source.id||'microsoft'})}
    out.sort((a,b)=>a.start-b.start||a.end-b.end);
    return {rows:out,sources};
   }

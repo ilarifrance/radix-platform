@@ -147,8 +147,9 @@ function fillSources(box){
  if(src.rows.length){const ul=E('ul',undefined,'cal-src-list');for(const r of src.rows)ul.append(sourceItem(box,ws,r));box.append(ul)}
  // Outlook in both directions, through the mailbox connected with Microsoft 365 (api/_sales_ms_calendar.js).
  const ms=E('div',undefined,'cal-src-ms');
- if(src.ms){ms.append(E('b','Outlook di '+src.ms.address+': collegato in lettura e scrittura'),E('p','Attività con scadenza, chiamate e riunioni in programma finiscono da sole nel tuo calendario Outlook; i tuoi impegni di Outlook si vedono qui.','cal-src-ok'))}
- else ms.append(E('b','Outlook in lettura e scrittura'),E('p','Collega la tua casella con «Microsoft 365 / Outlook» in Impostazioni › Caselle email: attività, chiamate e riunioni finiranno da sole nel tuo calendario Outlook.','cal-empty'));
+ if(src.ms&&src.ms.provider==='google'){ms.append(E('b','Google Calendar di '+src.ms.address+': collegato in lettura e scrittura'),E('p','Attività con scadenza, chiamate e riunioni in programma finiscono da sole nel tuo Google Calendar; i tuoi impegni di Google Calendar si vedono qui.','cal-src-ok'))}
+ else if(src.ms){ms.append(E('b','Outlook di '+src.ms.address+': collegato in lettura e scrittura'),E('p','Attività con scadenza, chiamate e riunioni in programma finiscono da sole nel tuo calendario Outlook; i tuoi impegni di Outlook si vedono qui.','cal-src-ok'))}
+ else ms.append(E('b','Outlook o Google Calendar in lettura e scrittura'),E('p','Collega la tua casella con «Microsoft 365 / Outlook» oppure con «Google» in Impostazioni › Caselle email: attività, chiamate e riunioni finiranno da sole nel tuo calendario.','cal-empty'));
  box.append(ms);
  if(!src.error&&src.rows.length<5)box.append(addForm(box,ws));
  box.append(hoursForm());
@@ -182,7 +183,7 @@ function busyFor(from,to){const now=ensureBusy(from,to);if(now)return Promise.re
 // (start/end are midnights in Rome): one all-day event per Rome date, dated like calendar-view.js's all-day items
 // (the browser's midnight of that date), so it lands on the same day in every zone.
 function busyEvents(from,to){
- const rows=ensureBusy(from,to)||[];const names=new Map((src.rows||[]).map(r=>[r.id,r.label]));names.set('microsoft','Outlook');
+ const rows=ensureBusy(from,to)||[];const names=new Map((src.rows||[]).map(r=>[r.id,r.label]));names.set('microsoft','Outlook');names.set('google','Google Calendar');
  const out=[];
  for(const b of rows){const from=names.get(b.source)||'Calendario esterno',title=b.summary||from,sub=b.summary?from:'';
   if(b.allDay){const D=window.RadixCrmDates;for(let day=D.dayOf(b.start),n=0;n<400&&D.fromInputMs(day+'T00:00')<b.end;day=D.addDays(day,1),n++){

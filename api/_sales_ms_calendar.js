@@ -8,31 +8,35 @@
      (api/_ms_oauth.js), so no column is added. Tasks done or without a due date, and calls / meetings already past, have no event.
    Never throws to the caller: the CRM record is already saved, the answer only says what happened to the calendar
    ('created' | 'updated' | 'removed' | 'none' | 'reconnect' | 'error' | null when the person has no Microsoft mailbox). */
-const msoauth=require('./_ms_oauth');
+const providers=require('./_oauth_providers');
 const TASK_MIN=30,MEET_MIN=60,TIMEOUT=8000;
 const KIND={call:'Chiamata',meeting:'Riunione'};
 async function mailboxOf(sql,workspace,user){
- const r=await sql("SELECT workspace_id,id,from_email,oauth_ciphertext,oauth_iv,oauth_tag FROM sales_mailboxes WHERE workspace_id=$1 AND created_by=$2 AND provider='microsoft' AND oauth_ciphertext IS NOT NULL ORDER BY id LIMIT 1",[workspace,user]);
+ const r=await sql("SELECT workspace_id,id,from_email,provider,oauth_ciphertext,oauth_iv,oauth_tag FROM sales_mailboxes WHERE workspace_id=$1 AND created_by=$2 AND provider IN ('microsoft','google') AND oauth_ciphertext IS NOT NULL ORDER BY (provider='microsoft') DESC,id LIMIT 1",[workspace,user]);
  return r[0]||null;
 }
 // The access token of the person's calendar: {token} | {state:'reconnect'} | null (no Microsoft mailbox, or not configured).
 async function access(sql,{workspace,user,env,fetchImpl}){
- if(!msoauth.configured(env))return null;
+ if(!providers.NAMES.some(n=>providers.ALL[n].configured(env)))return null;
  const m=await mailboxOf(sql,workspace,user);if(!m)return null;
- let rt;try{rt=msoauth.openToken(m,env)}catch{return {state:'reconnect',address:m.from_email}}
- let t;try{t=await msoauth.refreshCal(env,rt,fetchImpl)}catch(e){if(e&&e.code==='EAUTH')return {state:'reconnect',address:m.from_email};throw e}
- if(t.refresh_token&&t.refresh_token!==rt){const e=msoauth.sealToken(t.refresh_token,workspace,m.id,env);await sql('UPDATE sales_mailboxes SET oauth_ciphertext=$3,oauth_iv=$4,oauth_tag=$5 WHERE workspace_id=$1 AND id=$2',[workspace,m.id,e.oauth_ciphertext,e.oauth_iv,e.oauth_tag])}
- return {token:t.access_token,address:m.from_email};
+ m.provider=m.provider||'microsoft';
+ const P=providers.of(m.provider);if(!P||!P.configured(env))return null;
+ let rt;try{rt=P.openToken(m,env)}catch{return {state:'reconnect',address:m.from_email,provider:m.provider}}
+ let t;try{t=await P.refreshCal(env,rt,fetchImpl)}catch(e){if(e&&e.code==='EAUTH')return {state:'reconnect',address:m.from_email,provider:m.provider};throw e}
+ if(t.refresh_token&&t.refresh_token!==rt){const e=P.sealToken(t.refresh_token,workspace,m.id,env);await sql('UPDATE sales_mailboxes SET oauth_ciphertext=$3,oauth_iv=$4,oauth_tag=$5 WHERE workspace_id=$1 AND id=$2',[workspace,m.id,e.oauth_ciphertext,e.oauth_iv,e.oauth_tag])}
+ return {token:t.access_token,address:m.from_email,provider:m.provider,api:P};
 }
 const within=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms).unref?.())]);
 // {rows:[{start,end,allDay,summary?}], source:{id:'microsoft',status,address}} or null when the person has no Microsoft mailbox.
 async function busy(sql,{workspace,user,from,to,env=process.env,fetchImpl=fetch}){
+ let prov='microsoft';
  try{
   const a=await access(sql,{workspace,user,env,fetchImpl});if(!a)return null;
-  if(!a.token)return {rows:[],source:{id:'microsoft',status:'reconnect',address:a.address}};
-  const rows=await within(msoauth.listEvents(a.token,{from,to},fetchImpl),TIMEOUT);
-  return {rows,source:{id:'microsoft',status:'ok',address:a.address}};
- }catch(e){return {rows:[],source:{id:'microsoft',status:e&&e.code==='EREAD'?'reconnect':'error'}}}
+  prov=a.provider;
+  if(!a.token)return {rows:[],source:{id:prov,status:'reconnect',address:a.address}};
+  const rows=await within(a.api.listEvents(a.token,{from,to},fetchImpl),TIMEOUT);
+  return {rows,source:{id:prov,status:'ok',address:a.address}};
+ }catch(e){return {rows:[],source:{id:prov,status:e&&e.code==='EREAD'?'reconnect':'error'}}}
 }
 // What the record should look like on the calendar: {user, event|null}. null event = no event (remove it if there).
 async function plan(sql,{workspace,entity,id,actor}){
@@ -59,12 +63,12 @@ async function plan(sql,{workspace,entity,id,actor}){
 }
 async function sync(sql,{workspace,entity,id,actor,env=process.env,fetchImpl=fetch}){
  try{
-  if(!msoauth.configured(env)||!['tasks','interactions'].includes(entity)||typeof id!=='string')return null;
+  if(!['tasks','interactions'].includes(entity)||typeof id!=='string')return null;
   const p=await plan(sql,{workspace,entity,id,actor});if(!p||p.keep)return null;
   const a=await access(sql,{workspace,user:p.user,env,fetchImpl});if(!a)return null;
   if(!a.token)return 'reconnect';
   const key=entity+':'+id;
-  return await within(p.event?msoauth.putEvent(a.token,{key,...p.event},fetchImpl):msoauth.deleteEvent(a.token,key,fetchImpl),TIMEOUT);
+  return await within(p.event?a.api.putEvent(a.token,{key,...p.event},fetchImpl):a.api.deleteEvent(a.token,key,fetchImpl),TIMEOUT);
  }catch(e){return e&&e.code==='EREAD'?'reconnect':'error'}
 }
 module.exports={busy,sync,plan,TASK_MIN,MEET_MIN};

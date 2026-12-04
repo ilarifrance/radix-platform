@@ -94,16 +94,16 @@ function sqlDb(sql){
 }
 // One SMTP transport per mailbox and run; the password is decrypted only here, in memory.
 function smtpSender({env,createTransport,fetchImpl,saveToken}){
- const cache=new Map(),mailboxes=require('./_sales_mailboxes'),ms=require('./_ms_oauth');
+ const cache=new Map(),mailboxes=require('./_sales_mailboxes'),providers=require('./_oauth_providers');
  return async(m,msg)=>{
   const k=m.workspace_id+':'+m.id;let t=cache.get(k);
   // Microsoft 365 mailbox: Graph sendMail with a short-lived access token (refreshed once per run); Microsoft may rotate the refresh token.
-  if(m.provider==='microsoft'){
+  if(providers.is(m.provider)){const ms=providers.of(m.provider);
    if(!t){let rt;try{rt=ms.openToken(m,env)}catch(e){const err=new Error(e.message);err.code='EAUTH';throw err}
     const r=await ms.refresh(env,rt,fetchImpl);
     if(r.refresh_token&&r.refresh_token!==rt&&saveToken)await saveToken(m,ms.sealToken(r.refresh_token,m.workspace_id,m.id,env));
     t={access:r.access_token};cache.set(k,t)}
-   return ms.sendMail(t.access,{to:msg.to,subject:msg.subject,text:msg.text,unsubscribe:msg.unsubscribe},fetchImpl);
+   return ms.sendMail(t.access,{fromName:m.from_name,fromEmail:m.from_email,to:msg.to,subject:msg.subject,text:msg.text,unsubscribe:msg.unsubscribe},fetchImpl);
   }
   if(!t){let pass;try{pass=mcrypto.decrypt(m,env)}catch(e){const err=new Error(e.message);err.code='EAUTH';throw err}t=createTransport(mailboxes.transportOptions(m,pass));cache.set(k,t)}
   return t.sendMail({from:mailboxes.fromOf(m),to:msg.to,subject:msg.subject,text:msg.text,list:{unsubscribe:msg.unsubscribe},headers:{'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}});

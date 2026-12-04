@@ -17,6 +17,7 @@ const core=require('./_sales_queue_core');
 const campaigns=require('../sales/crm-campaigns.js');
 const unsubscribe=require('./_sales_unsubscribe');
 const msoauth=require('./_ms_oauth');
+const providers=require('./_oauth_providers');
 const brandOf=env=>require('../sales/crm-product.js').isProductEnv(env||process.env)?'Sales Orbis':'RADIX';
 const clicks=require('./_sales_clicks');
 // «Prospezione B2B» (sales/crm-prospecting-core.js) and the opt-out / reply signals (api/_sales_optout.js).
@@ -77,7 +78,8 @@ function command(body){
   if(action==='add'){keys(...MAILBOX_FIELDS);return {workspace,entity,action,data:{id:randomUUID(),...mailboxData(d,true)}}}
   if(action==='update'){keys('id',...MAILBOX_FIELDS);if(!uuid(d.id))fail(400,'Casella non valida.');const rest={...d};delete rest.id;const data=mailboxData(rest,false);if(!Object.keys(data).length)fail(400,'Nessuna modifica.');return {workspace,entity,action,data:{id:d.id,...data}}}
   if(['pause','resume','delete'].includes(action)){keys('id');if(!uuid(d.id))fail(400,'Casella non valida.');return {workspace,entity,action,data:{id:d.id}}}
-  if(action==='oauth_start'){keys('label','from_name','daily_limit');const out={label:text(d.label,60,'Nome della casella'),daily_limit:d.daily_limit===undefined?core.MAX_DAILY:d.daily_limit};
+  if(action==='oauth_start'){keys('label','from_name','daily_limit','provider');const out={label:text(d.label,60,'Nome della casella'),daily_limit:d.daily_limit===undefined?core.MAX_DAILY:d.daily_limit};
+   if(d.provider!==undefined){if(!providers.is(d.provider))fail(400,'Fornitore non valido: microsoft o google.');out.provider=d.provider}
    if(d.from_name!==undefined&&d.from_name!=='')out.from_name=text(d.from_name,80,'Nome mittente');
    if(!Number.isInteger(out.daily_limit)||out.daily_limit<1||out.daily_limit>core.MAX_DAILY)fail(400,'Limite al giorno: da 1 a '+core.MAX_DAILY+'.');
    return {workspace,entity,action,data:out}}
@@ -165,6 +167,7 @@ function publicMailbox(r,load={},today){
  const out={};for(const k of ['id','label','from_name','from_email','smtp_host','smtp_port','smtp_secure','smtp_user','daily_limit','warmup_start','status','last_error','created_at','updated_at','provider'])out[k]=r[k]===undefined?null:r[k];
  out.password_saved=!!(r.password_saved||r.password_ciphertext||r.oauth_ciphertext);
  if(out.provider==='microsoft'){out.smtp_host='Microsoft 365';out.smtp_port=null}
+ if(out.provider==='google'){out.smtp_host='Google';out.smtp_port=null}
  if(today){out.today_limit=core.rampLimit(r.daily_limit,r.warmup_start,today);out.today_planned=(load[r.id]||{})[today]||0}
  return out;
 }
@@ -296,15 +299,16 @@ async function mailboxCommand(sql,c,user,{env,now,createTransport=defaultTranspo
   return publicMailbox(await one());
  }
  if(c.action==='oauth_start'){
-  if(!msoauth.configured(env))fail(503,'Accesso Microsoft non ancora configurato sul server: mancano MS_CLIENT_ID e MS_CLIENT_SECRET nelle variabili d’ambiente.');
+  const prov=d.provider||'microsoft',P=providers.of(prov);
+  if(!P.configured(env))fail(503,'Accesso '+providers.LABEL[prov]+' non ancora configurato sul server: mancano '+providers.ENV[prov]+' nelle variabili d’ambiente.');
   if(!mcrypto.configured(env))throw new mcrypto.MailboxKeyError();
   const n=(await sql('SELECT count(*)::int AS n FROM sales_mailboxes WHERE workspace_id=$1',[w]))[0].n;
   if(n>=core.MAX_MAILBOXES)fail(409,'Massimo '+core.MAX_MAILBOXES+' caselle per workspace: eliminane una prima di aggiungerne un’altra.');
   const host=String((req.headers&&(req.headers['x-forwarded-host']||req.headers.host))||'').split(',')[0].trim();
   if(!/^[a-z0-9.-]+(:\d+)?$/i.test(host))fail(400,'Origine non valida.');
-  const redirectUri=msoauth.redirectOf(env,(/^localhost|^127\./.test(host)?'http://':'https://')+host);
-  const state=msoauth.signState(env.JWT_SECRET,{w,u:user,l:d.label,f:d.from_name||null,d:d.daily_limit,r:redirectUri},now);
-  return {oauth_url:msoauth.authorizeUrl(env,{redirectUri,state})};
+  const redirectUri=P.redirectOf(env,(/^localhost|^127\./.test(host)?'http://':'https://')+host);
+  const state=P.signState(env.JWT_SECRET,{w,u:user,l:d.label,f:d.from_name||null,d:d.daily_limit,r:redirectUri,...(prov==='microsoft'?{}:{p:prov})},now);
+  return {oauth_url:P.authorizeUrl(env,{redirectUri,state})};
  }
  const before=await one();
  if(c.action==='update'){
@@ -330,12 +334,13 @@ async function mailboxCommand(sql,c,user,{env,now,createTransport=defaultTranspo
   const me=(await sql('SELECT email FROM users WHERE id=$1',[user]))[0];
   if(!me||!core.EMAIL.test(String(me.email||'')))fail(400,'Il tuo account non ha un indirizzo email valido.');
   const full=(await sql('SELECT * FROM sales_mailboxes WHERE workspace_id=$1 AND id=$2',[w,d.id]))[0];
-  if(full.provider==='microsoft'){
+  if(providers.is(full.provider)){
+   const P=providers.of(full.provider);
    try{
-    let rt;try{rt=msoauth.openToken(full,env)}catch(e){fail(409,e.message)}
-    const t=await msoauth.refresh(env,rt,fetchImpl);
-    if(t.refresh_token&&t.refresh_token!==rt){const e=msoauth.sealToken(t.refresh_token,w,d.id,env);await sql('UPDATE sales_mailboxes SET oauth_ciphertext=$3,oauth_iv=$4,oauth_tag=$5 WHERE workspace_id=$1 AND id=$2',[w,d.id,e.oauth_ciphertext,e.oauth_iv,e.oauth_tag])}
-    await msoauth.sendMail(t.access_token,{to:me.email,subject:'Prova invio da '+brandOf(env)+' · '+full.label,text:'Questa è una email di prova inviata da '+brandOf(env)+' con la casella «'+full.label+'» ('+full.from_email+').\nSe la leggi, la casella è collegata correttamente e può inviare le campagne in coda.'},fetchImpl);
+    let rt;try{rt=P.openToken(full,env)}catch(e){fail(409,e.message)}
+    const t=await P.refresh(env,rt,fetchImpl);
+    if(t.refresh_token&&t.refresh_token!==rt){const e=P.sealToken(t.refresh_token,w,d.id,env);await sql('UPDATE sales_mailboxes SET oauth_ciphertext=$3,oauth_iv=$4,oauth_tag=$5 WHERE workspace_id=$1 AND id=$2',[w,d.id,e.oauth_ciphertext,e.oauth_iv,e.oauth_tag])}
+    await P.sendMail(t.access_token,{fromName:full.from_name,fromEmail:full.from_email,to:me.email,subject:'Prova invio da '+brandOf(env)+' · '+full.label,text:'Questa è una email di prova inviata da '+brandOf(env)+' con la casella «'+full.label+'» ('+full.from_email+').\nSe la leggi, la casella è collegata correttamente e può inviare le campagne in coda.'},fetchImpl);
    }catch(e){
     if(e instanceof QueueError)throw e;
     const error=core.cleanError(e);
@@ -366,7 +371,7 @@ async function handle(c,opts){
 }
 async function run(c,{sql,user,role,req,env=process.env,now=Date.now(),random=Math.random,createTransport,fetchImpl,meter=null}){
  if(req.method==='GET'){
-  if(c.entity==='mailboxes'){const rows=await listMailboxes(sql,c.workspace,now);return {rows,max:core.MAX_MAILBOXES,encryption:mcrypto.configured(env),microsoft:msoauth.configured(env),can_manage:roleAdmin(role)}}
+  if(c.entity==='mailboxes'){const rows=await listMailboxes(sql,c.workspace,now);return {rows,max:core.MAX_MAILBOXES,encryption:mcrypto.configured(env),microsoft:msoauth.configured(env),google:providers.ALL.google.configured(env),can_manage:roleAdmin(role)}}
   return {rows:await status(sql,c.workspace,user)};
  }
  if(c.entity==='mailboxes'){

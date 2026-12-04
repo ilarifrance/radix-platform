@@ -44,6 +44,10 @@
       "destination": "/radix-sales.html"
     },
     {
+      "source": "/api/google-oauth",
+      "destination": "/api/ms-oauth"
+    },
+    {
       "source": "/api/buffer",
       "destination": "/api/integrations/buffer"
     },
