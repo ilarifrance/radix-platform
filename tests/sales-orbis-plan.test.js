@@ -158,3 +158,19 @@ test('trialOf: null before migration 027, the state after it', async () => {
   const t = await P.trialOf(async () => [{ trial_ends_at: '2026-12-20T12:00:00Z' }], 'w', 'prova', Date.parse('2026-12-19T12:00:00Z'));
   assert.equal(t.daysLeft, 1);
 });
+
+test('a trial workspace has a monthly ceiling for all its users together; paid plans do not', async () => {
+  assert.deepEqual(Plan.WORKSPACE_LIMITS, { prova: { ai: 300, lead: 100, send: 600 } });
+  const ws = '11111111-1111-4111-8111-111111111111';
+  const fake = (plan, total) => { const calls = []; const sql = async (text, params) => { calls.push(text);
+    if (/SELECT plan FROM/.test(text)) return [{ plan }];
+    if (/INSERT INTO sales_plan_usage/.test(text)) return [{ used: 1 }];
+    if (/SUM\(used\)/.test(text)) return [{ used: total }];
+    return []; }; sql.calls = calls; return sql; };
+  const over = fake('prova', 301), m = await Plan.meter(over, { workspace: ws, user: 7, product: true });
+  await assert.rejects(m.take('ai', 1), e => e.status === 429 && e.message === Plan.OVER_TRIAL.ai);
+  assert.ok(over.calls.some(t => /GREATEST\(used-/.test(t)), 'what went over the ceiling is given back');
+  const under = fake('prova', 300); await (await Plan.meter(under, { workspace: ws, user: 7, product: true })).take('ai', 1);
+  const paid = fake('extreme', 99999); await (await Plan.meter(paid, { workspace: ws, user: 7, product: true })).take('ai', 1);
+  assert.ok(!paid.calls.some(t => /SUM\(used\)/.test(t)), 'paid plans: only the limit per user');
+});

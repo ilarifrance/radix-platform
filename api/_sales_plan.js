@@ -22,6 +22,9 @@ const LIMITS = Object.freeze({
   avanzato: Object.freeze({ ai: 140, lead: 0, send: 1000 }),
   extreme: Object.freeze({ ai: 350, lead: 300, send: 1500 })
 });
+// Monthly ceilings for a whole workspace, whatever the number of users: only the trial has them, because anyone can open
+// one and invite colleagues without paying (about 9 € of AI and 3,50 € of paid searches at most, per trial workspace).
+const WORKSPACE_LIMITS = Object.freeze({ prova: Object.freeze({ ai: 300, lead: 100, send: 600 }) });
 const METRICS = Object.freeze(['ai', 'lead', 'send']);
 // The /api/sales resources of Lead Intelligence (lead-intelligence.html and its scripts).
 const LEAD_ENTITIES = Object.freeze(['lead_lists', 'lead_contact_jobs', 'lead_growth_projects', 'lead_public_lookup', 'lead_provider_status',
@@ -32,6 +35,11 @@ const OVER = Object.freeze({
   ai: 'Hai usato tutte le richieste al Copilota di questo mese previste dal piano. Si azzerano il primo del mese, oppure l’owner può passare a un piano più ampio.',
   lead: 'Hai usato tutte le ricerche email a pagamento di questo mese previste dal piano. Si azzerano il primo del mese, oppure l’owner può passare a un piano più ampio.',
   send: 'Questi invii superano le email di questo mese previste dal piano. Riduci i destinatari: il conto si azzera il primo del mese.'
+});
+const OVER_TRIAL = Object.freeze({
+  ai: 'Il workspace ha usato tutte le richieste al Copilota previste dalla prova per questo mese. Con un piano a pagamento il limite è per utente.',
+  lead: 'Il workspace ha usato tutte le ricerche email a pagamento previste dalla prova per questo mese. Con un piano a pagamento il limite è per utente.',
+  send: 'Il workspace ha usato tutte le email previste dalla prova per questo mese. Con un piano a pagamento il limite è per utente.'
 });
 const NOT_READY = 'Il conteggio dei limiti del piano non è ancora attivo in questo archivio: serve la migrazione sales 024 (da approvare).';
 
@@ -82,6 +90,13 @@ async function take(sql, { workspace, user, metric, n, limit }) {
     return r.length > 0;
   } catch (e) { if (missing(e)) throw new LimitError(503, NOT_READY); throw e; }
 }
+// This month's use of the whole workspace for one metric (every user together).
+async function workspaceUsed(sql, workspace, metric) {
+  try {
+    const r = await sql(`SELECT COALESCE(SUM(used),0)::int AS used FROM sales_plan_usage WHERE workspace_id=$1 AND month=${MONTH} AND metric=$2`, [workspace, metric]);
+    return Number(r[0] && r[0].used) || 0;
+  } catch (e) { if (missing(e)) return 0; throw e; }
+}
 // Gives back what was taken and not used (a failed AI call, a provider that did not answer, emails not queued).
 async function give(sql, { workspace, user, metric, n }) {
   if (!Number.isSafeInteger(n) || n <= 0) return;
@@ -108,6 +123,12 @@ async function meter(sql, { workspace, user, product }) {
     async take(metric, n) {
       if (!lim[metric]) throw new LimitError(403, metric === 'ai' ? COPILOT_LOCKED : metric === 'lead' ? LOCKED : OVER.send);
       if (!(await take(sql, { workspace, user, metric, n, limit: lim[metric] }))) throw new LimitError(429, OVER[metric]);
+      // The ceiling of the workspace, checked after the user's own: what went over is given back at once.
+      const cap = (WORKSPACE_LIMITS[plan] || {})[metric];
+      if (cap && n > 0 && (await workspaceUsed(sql, workspace, metric)) > cap) {
+        await give(sql, { workspace, user, metric, n });
+        throw new LimitError(429, OVER_TRIAL[metric]);
+      }
     },
     give(metric, n) { return give(sql, { workspace, user, metric, n }); }
   };
@@ -125,5 +146,5 @@ async function aiWorkspace(sql, user, wanted) {
   }
   return best;
 }
-module.exports = { TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
+module.exports = { WORKSPACE_LIMITS, OVER_TRIAL, workspaceUsed, TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
   has, limits, planOf, gate, take, give, usage, meter, aiWorkspace };

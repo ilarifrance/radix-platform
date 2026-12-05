@@ -32,6 +32,8 @@ Sul prodotto nessun testo dice RADIX: `brand()` in `sales/crm-product.js` cambia
 
 Margini al limite (stime, netto IVA 22%, quota fissa circa 2 € a utente con 20 clienti, commissione carta 1,5% + 0,25 €, AI circa 0,03 € a richiesta su Sonnet 5.5, ricerca a pagamento circa 0,035 €): Completo circa 64%, Avanzato circa 52%, Extreme circa 50%. Gli invii partono dalle caselle del cliente e non costano: il limite protegge la reputazione delle caselle.
 
+Tetto della prova per workspace (tutti gli utenti insieme, al mese): 300 richieste al Copilota, 100 ricerche email a pagamento, 600 email. Serve perché la registrazione è libera e una prova può invitare quanti colleghi vuole: al massimo circa 9 € di AI e 3,50 € di ricerche per workspace in prova (stime). I piani a pagamento hanno solo il limite per utente.
+
 Sul prodotto: senza Lead Intelligence nel piano le risorse di Lead Intelligence in `/api/sales` rispondono 403, il menu non la mostra e la pagina dice che è in Extreme; con `completo` `/api/chat` risponde 403 e il pulsante del Copilota sparisce; oltre il limite `/api/chat`, la ricerca email a pagamento e la messa in coda rispondono 429 (`sales_plan_usage`, preso prima e restituito se la chiamata fallisce). Impostazioni › CRM mostra piano, limiti e uso del mese. Prima della migrazione 024 il prodotto risponde 503 a queste tre azioni. RADIX non applica piani né limiti. Il piano lo cambia chi lo vende, mai il cliente: `node tools/sales-orbis/db.js plan --workspace <id> --plan avanzato` (poi i pagamenti, passo 10). Test: `tests/sales-orbis-plan.test.js`.
 
 ## Lead Intelligence guidata
