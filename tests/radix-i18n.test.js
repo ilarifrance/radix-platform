@@ -277,3 +277,10 @@ test('currency: the language menu carries the currency only in English', () => {
     assert.equal(I.browserLang({}), 'it');
   });
 }
+
+test('Italian page on the product: date words stay Italian (only the English page turns them)', () => {
+  const it = I.compile({}, [], { dates: false });
+  assert.equal(it.t('Dicembre 2026'), 'Dicembre 2026');
+  assert.equal(it.t('venerdì 4 dicembre 2026'), 'venerdì 4 dicembre 2026');
+  assert.equal(I.compile({}, []).t('venerdì 4 dicembre 2026'), 'Friday 4 December 2026');
+});

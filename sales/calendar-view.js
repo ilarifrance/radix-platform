@@ -3,8 +3,8 @@
    Events come from CRM rows only (crm-data.js): tasks by due date,
    interactions by date and kind, opportunity closings as all-day items.
    «Occupato» blocks come from the person's own Outlook / Google links (crm-calendars.js, «Calendari esterni»).
-   The rail offers «Calendario da abbonare» (the CRM appointments as a feed for Outlook / Google), «Calendari esterni»
-   and a one-off .ics export. */
+   The page is the month strip, the filters and the calendar itself; «Impostazioni calendario» in the bar leads to
+   Impostazioni › Calendari, where the Outlook / Google links and the feed to subscribe are set up. */
 (()=>{
 const content=document.getElementById('content'),nav=document.getElementById('navigation');if(!content||!nav)return;
 const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n};
@@ -66,21 +66,6 @@ function month(list){const c=state.cursor,first=new Date(c.getFullYear(),c.getMo
   for(let i=0;i<42;i++){const d=new Date(+start+i*DAY+3600e3);const cell=E('div',undefined,'cal-mcell'+(d.getMonth()!==c.getMonth()?' out':'')+(same(d,new Date())?' today':''));cell.append(E('b',d.getDate()));const evs=list.filter(e=>same(e.start,d));evs.slice(0,3).forEach(e=>cell.append(chip(e,true)));if(evs.length>3)cell.append(E('small','+'+(evs.length-3)+' altri'));g.append(cell)}
   return g}
 
-function rail(d,all){const r=E('aside',undefined,'cal-rail');const t=E('section',undefined,'cal-card');const now=new Date();t.append(E('h3','Oggi'),E('p',now.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}),'cal-sub'));
-  const today=all.filter(e=>same(e.start,now));if(!today.length)t.append(E('p','Niente in agenda oggi.','cal-empty'));
-  for(const e of today.slice(0,5)){const row=E('a',undefined,'cal-agenda');row.href=e.href;row.append(E('time',e.allDay?'Tutto il giorno':hm(e.start)));const x=E('div');x.append(E('b',TYPES[e.type][0],TYPES[e.type][1]),E('span',e.title));row.append(x);t.append(row)}
-  r.append(t);const nx=all.find(e=>!e.allDay&&e.type!=='busy'&&+e.start>Date.now()&&!e.done);const n=E('section',undefined,'cal-card cal-next');n.append(E('h3','Prossimo impegno'));
-  if(nx){const mins=Math.round((nx.start-Date.now())/6e4);n.append(E('p',(mins<60?'Tra '+mins+' min':mins<1440?'Tra '+Math.round(mins/60)+' ore':nx.start.toLocaleDateString('it-IT',{day:'numeric',month:'short'})+' alle '+hm(nx.start))+': '+nx.title+(nx.sub?' con '+nx.sub:'')));const a=E('a','Apri','cal-btn');a.href=nx.href;n.append(a)}else n.append(E('p','Nessun impegno in programma.','cal-empty'));
-  r.append(n);
-  // «Calendario da abbonare» and «Calendari esterni» (sales/crm-calendars.js) are set up in Impostazioni › Calendari; here only the way there.
-  const cfg=E('section',undefined,'cal-card cal-settings');cfg.append(E('h3','Outlook e Google'),E('p','Abbona Outlook o Google agli impegni del CRM e collega i tuoi calendari per vedere qui quando sei occupato: si imposta una volta in Impostazioni.','cal-empty'));const cl=E('a','Impostazioni › Calendari','cal-btn');cl.href='/impostazioni.html?area=sales#calendari';cfg.append(cl);r.append(cfg);const s=E('section',undefined,'cal-card cal-sync');s.append(E('h3','Esporta una copia'),E('p','Un file .ics con gli impegni di oggi in poi, da importare una volta sola. Per averli sempre aggiornati usa «Calendario da abbonare».','cal-empty'));
-  const ics=window.RadixCrmIcs;if(ics){const b=E('button','Esporta per Google / Outlook (.ics)','cal-btn cal-ics');b.type='button';const note=E('p','','cal-empty cal-ics-note');note.setAttribute('aria-live','polite');
-   b.onclick=()=>{const f=ics.build(d,{owner:state.owner,base:location.origin+location.pathname});if(!f.count){note.textContent='Nessun impegno da esportare'+(state.owner?' per questo responsabile.':'.');return}
-    const a=E('a');a.href=URL.createObjectURL(new Blob([f.text],{type:'text/calendar;charset=utf-8'}));a.download='radix-crm-'+new Date().toISOString().slice(0,10)+'.ics';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
-    note.textContent=f.count+' impegni esportati. Importa il file in Google Calendar (Impostazioni › Importa) o in Outlook (Aggiungi calendario › Carica da file); reimportarlo aggiorna gli stessi eventi.'};
-   s.append(b,note)}
-  r.append(s);return r}
-
 let busy=false;
 // Something went wrong while drawing: the section says so instead of staying empty, and the next change draws again.
 function showError(sec,e,hint){sec.querySelector(':scope>.cal')?.remove();sec.querySelector(':scope>.cal-loading')?.remove();sec.querySelector(':scope>.cal-error')?.remove();const p=E('p','Il calendario non si è potuto disegnare: '+(e&&e.message?e.message:'errore inatteso')+'. '+(hint||'Ricarica la pagina o cambia vista.'),'notice cal-error');p.setAttribute('role','alert');sec.append(p)}
@@ -104,12 +89,14 @@ function draw(sec,d){sec.querySelector(':scope>.cal-loading')?.remove();sec.quer
   const today=E('button','Oggi');today.type='button';today.onclick=()=>{state.cursor=mid(new Date());render()};
   const mon=monday(state.cursor),sun=new Date(+mon+6*DAY);const title=state.mode==='month'?MN[state.cursor.getMonth()]+' '+state.cursor.getFullYear():state.mode==='day'?state.cursor.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):mon.getDate()+(mon.getMonth()!==sun.getMonth()?' '+MN[mon.getMonth()].toLowerCase():'')+' – '+sun.getDate()+' '+MN[sun.getMonth()].toLowerCase()+' '+sun.getFullYear();
   const modes=E('div',undefined,'cal-modes');for(const [k,l] of [['day','Giorno'],['week','Settimana'],['month','Mese']]){const b=E('button',l);b.type='button';b.setAttribute('aria-pressed',String(state.mode===k));b.onclick=()=>{state.mode=k;render()};modes.append(b)}
-  bar.append(prev,today,next,E('h3',title),modes);main.append(bar,state.mode==='month'?month(all):grid(all));
+  // «Calendario da abbonare» and «Calendari esterni» (sales/crm-calendars.js) are set up in Impostazioni › Calendari; here only the way there.
+  const cl=E('a','Impostazioni calendario','cal-btn cal-cfg');cl.href='/impostazioni.html?area=sales#calendari';
+  bar.append(prev,today,next,E('h3',title),modes,cl);main.append(bar,state.mode==='month'?month(all):grid(all));
   // No event at all (not just none in view): say where events come from, so an empty grid is not read as a fault.
   if(!all.length){const why=E('p',undefined,'cal-empty cal-why');why.append(document.createTextNode('Nessun impegno da mostrare. Qui compaiono le attività del CRM con una scadenza, le interazioni con data e le chiusure previste delle opportunità; i calendari Outlook o Google collegati in '));const a=E('a','Impostazioni › Calendari');a.href='/impostazioni.html?area=sales#calendari';why.append(a,document.createTextNode(' si vedono come blocchi «Occupato».'));main.append(why)}
   const legend=E('div',undefined,'cal-legend');for(const [name,tone] of Object.values(TYPES))legend.append(E('span',name,'dot '+tone));main.append(legend);
   if(externalError){const w=E('p','I calendari esterni collegati non si sono potuti leggere ('+externalError+'): qui vedi solo gli impegni del CRM. Controlla i link in Impostazioni › Calendari.','notice cal-external-error');w.setAttribute('role','status');main.append(w)}
-  root.append(left,main,rail(d,all));sec.append(root);
+  root.append(left,main);sec.append(root);
   const body=sec.querySelector('.cal-body');if(body&&state.mode!=='month'&&!sec.dataset.scrolled){sec.dataset.scrolled='1'}}
 let q=false;const later=()=>{if(busy||q)return;q=true;setTimeout(()=>{q=false;render()},60)};
 new MutationObserver(m=>{if(m.some(r=>(r.type==='attributes'&&r.target.parentElement===content)||![...r.addedNodes,...r.removedNodes].every(n=>n.nodeType===1&&/\b(pv|cx|tv|cal)\b/.test(n.className||''))))later()}).observe(content,{childList:true});
