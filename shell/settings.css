@@ -118,9 +118,9 @@ body.st-sales{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:
 
 /* Piano e pagamento: the plans that can be bought online. */
 .st-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0}
-.st-plan{display:grid;gap:6px;align-content:start;padding:16px;border:1px solid var(--crm-line);border-radius:12px;background:var(--crm-card)}
+.st-plan{display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;padding:16px;border:1px solid var(--crm-line);border-radius:12px;background:var(--crm-card)}
 .st-plan.st-plan-on{border-color:var(--crm-accent)}
 .st-plan b{font-size:17px}
 .st-plan-price{font-size:15px;font-weight:600;color:var(--crm-accent)}
-.st-plan small{font-size:13px;color:var(--crm-muted);min-height:54px}
+.st-plan small{font-size:13px;color:var(--crm-muted)}
 .st-plan .st-btn{justify-content:center;margin-top:4px}
