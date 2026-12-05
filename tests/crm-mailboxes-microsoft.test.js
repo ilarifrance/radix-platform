@@ -101,7 +101,7 @@ test('callback: stores the sender from the Microsoft account with the refresh to
 test('callback: reconnecting an existing address replaces its credentials and clears the error',async()=>{
  const {r,sql}=await callback({query:{code:'abc',state:goodState()},sql:fakeSql({old:M1}),fetchImpl:graph});
  assert.match(r.headers.Location,/ms=ok/);
- const up=sql.log.find(x=>/UPDATE sales_mailboxes SET provider='microsoft'/.test(x.q));assert.ok(up);assert.equal(up.p[1],M1);assert.match(up.q,/password_ciphertext=NULL/);assert.match(up.q,/status='active'/);
+ const up=sql.log.find(x=>/UPDATE sales_mailboxes SET provider=\$8/.test(x.q));assert.ok(up);assert.equal(up.p[1],M1);assert.equal(up.p[7],'microsoft');assert.equal(up.p[8],'graph.microsoft.com');assert.match(up.q,/password_ciphertext=NULL/);assert.match(up.q,/status='active'/);
 });
 
 test('callback refuses: tampered or expired state, another user, non-admin, Microsoft error, no refresh token',async()=>{

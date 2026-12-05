@@ -1,0 +1,20 @@
+/* Public pages of Sales Orbis (about, privacy, terms): plain reading pages, no script, same colours as the CRM. */
+:root{color-scheme:light;--bg:#f4f4f8;--card:#fff;--line:#e4e1ec;--text:#1d1a27;--muted:#55516a;--accent:#6d28d9;--link:#1d4ed8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+.lg-top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;max-width:820px;margin:0 auto;padding:20px 16px 0}
+.lg-brand{font-weight:700;font-size:20px;color:var(--text);text-decoration:none}
+.lg-brand b{color:var(--accent)}
+.lg-nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
+.lg-main{max-width:820px;margin:16px auto 40px;padding:0 16px}
+.lg-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 22px;margin-bottom:16px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px}
+h2{font-size:19px;margin:26px 0 6px}
+p,ul{margin:8px 0}
+ul{padding-left:22px}
+.lg-meta{color:var(--muted);font-size:14px}
+.lg-cta{display:inline-block;margin-top:10px;padding:10px 18px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+.lg-foot{max-width:820px;margin:0 auto 32px;padding:0 16px;color:var(--muted);font-size:14px}
+@media (max-width:520px){.lg-card{padding:18px 16px}h1{font-size:24px}}
+.lg-card>h2:first-child{margin-top:0}

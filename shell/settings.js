@@ -12,6 +12,8 @@ const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined
 const A=(text,href,cls)=>{const a=E('a',text,cls);a.href=href;return a};
 const B=(text,fn,cls)=>{const b=E('button',text,cls);b.type='button';b.addEventListener('click',fn);return b};
 const card=(title,sub,cls)=>{const c=E('section',undefined,'st-card'+(cls?' '+cls:''));if(title)c.append(E('h2',title));if(sub)c.append(E('p',sub,'st-sub'));return c};
+// «Sales Orbis» (sales/crm-product.js): the product's settings, without the RADIX sections and with its own name.
+const PRODUCT=!!(root.RadixCrmProduct&&root.RadixCrmProduct.here());
 const S={section:'profilo',me:undefined,workspace:null,workspaces:[],busy:false,loaded:false,gen:0};
 
 /* ---- CRM host: what the mounted CRM modules call (subset of sales/sales.js window.RadixSalesApp) ---- */
@@ -57,7 +59,7 @@ function drawWorkspace(){
 }
 function drawNav(){
  const nav=$('st-nav');if(!nav)return;nav.replaceChildren();
- for(const s of C.SECTIONS){const a=A('','#'+s.id,'st-nav-link');a.append(E('strong',s.label),E('small',s.hint));if(s.id===S.section)a.setAttribute('aria-current','page');nav.append(a)}
+ for(const s of C.sectionsFor(PRODUCT)){const a=A('','#'+s.id,'st-nav-link');a.append(E('strong',s.label),E('small',s.hint));if(s.id===S.section)a.setAttribute('aria-current','page');nav.append(a)}
  // On phones the list is one scrolling row: bring the open section into view.
  const cur=nav.querySelector('[aria-current]');if(cur&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=cur.offsetLeft-nav.offsetLeft-12;
 }
@@ -93,7 +95,7 @@ const R={
     form.reset();user.value=u.email||'';msg.className='st-msg is-ok';msg.textContent='Password aggiornata. Usala dal prossimo accesso.'}
    catch(e){msg.className='st-msg is-err';msg.textContent=e.message}
    finally{lock(false)}});
-  const lang=card('Lingua','La lingua dell’interfaccia di RADIX.');
+  const lang=card('Lingua',PRODUCT?'La lingua dell’interfaccia di Sales Orbis.':'La lingua dell’interfaccia di RADIX.');
   const l=E('label',undefined,'st-field'),sel=E('select');sel.name='lingua';
   // With the language layer loaded (lib/radix-i18n.js), English is selectable here as well as from the flag in the top bar.
   const I18N=window.RadixI18n&&typeof window.RadixI18n.saveLang==='function'?window.RadixI18n:null;
@@ -103,7 +105,7 @@ const R={
    try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.set('lang',sel.value);location.href=u.toString();return}}catch(e){}
    location.reload()});
   l.append(E('span','Lingua'),sel);
-  lang.append(l,E('p',I18N?'English vale per il Command Center, Project manager, Agenti AI, Archivio, Profilo del progetto, Impostazioni e il CRM; le altre aree restano in italiano per ora. La lingua si cambia anche dalla bandiera in alto.':'English è in arrivo: per ora RADIX è solo in italiano.','st-note'));out.append(lang);
+  lang.append(l,E('p',PRODUCT?'La lingua vale per tutto Sales Orbis e si cambia anche dalla bandiera in alto.':I18N?'English vale per il Command Center, Project manager, Agenti AI, Archivio, Profilo del progetto, Impostazioni e il CRM; le altre aree restano in italiano per ora. La lingua si cambia anche dalla bandiera in alto.':'English è in arrivo: per ora RADIX è solo in italiano.','st-note'));out.append(lang);
  },
  async membri(out){
   await workspaces();if(needWorkspace(out))return;
@@ -119,10 +121,10 @@ const R={
    try{await api('members',{body:{workspace:S.workspace,entity:'members',action,data}});notice('Membri aggiornati.');await drawMembers()}
    catch(e){error(e.message);notice('Operazione non completata.')}finally{lock(false)}}
   if(manage){const form=E('form',undefined,'st-invite');form.setAttribute('aria-label','Aggiungi un membro');
-   const email=E('input');email.type='email';email.required=true;email.maxLength=254;email.placeholder='email dell’account RADIX';email.setAttribute('aria-label','Email');
-   const sel=roleSelect('member','Ruolo');const go=E('button','Aggiungi membro','st-btn st-primary');go.type='submit';
-   form.append(email,sel,go);form.addEventListener('submit',ev=>{ev.preventDefault();const v=email.value.trim();if(!v)return;mutate('add',{email:v,role:sel.value},'Aggiungere '+v+' come '+C.ROLE_NAMES[sel.value]+'?').then(()=>{email.value=''})});
-   head.append(form,E('p','La persona deve avere già un account RADIX: lo crea l’amministrazione. Nessuna email viene inviata.','st-note'))}
+   const email=E('input');email.type='email';email.required=true;email.maxLength=254;email.placeholder=PRODUCT?'email del collega':'email dell’account RADIX';email.setAttribute('aria-label','Email');
+   const sel=roleSelect('member','Ruolo');const go=E('button',PRODUCT?'Invita':'Aggiungi membro','st-btn st-primary');go.type='submit';
+   form.append(email,sel,go);form.addEventListener('submit',ev=>{ev.preventDefault();const v=email.value.trim();if(!v)return;mutate('add',{email:v,role:sel.value},(PRODUCT?'Invitare ':'Aggiungere ')+v+' come '+C.ROLE_NAMES[sel.value]+'?').then(()=>{email.value=''})});
+   head.append(form,E('p',PRODUCT?'Scrivi l’email del collega e scegli il ruolo. Se non ha ancora un account riceve un’email con il link per scegliere la password; il link vale 7 giorni.':'La persona deve avere già un account RADIX: lo crea l’amministrazione. Nessuna email viene inviata.','st-note'))}
   async function drawMembers(){
    try{const d=await api('members');list.replaceChildren();
     for(const m of d.rows){const li=E('li');const me=S.me&&m.id===S.me.id;li.append(E('strong',(m.name||m.email||'Membro')+(me?' · tu':'')),E('span',m.email&&m.name?m.email:'','st-sub'));
@@ -179,6 +181,7 @@ const R={
   const manage=C.canManage(role());
   // «Regole delle automazioni» (sales/crm-rules.js, settings mode): on/off, new, edit, delete. The editor lists the
   // pipeline stages, the members and the lead sources, so those rows are read here first (the CRM records are not).
+  // «Valuta» (api/_sales_workspace_settings.js, migration sales 021): the currency the whole workspace works in.
   const Ru=root.RadixCrmRules;
   const auto=card('Automazioni',Ru&&Ru.settingsPanel?undefined:'Le regole che propongono attività e bozze email nel CRM (trattative ferme, ticket urgenti, preventivi accettati…). Cosa propongono oggi e «Applica» sono in Attività › Automazioni.',Ru&&Ru.settingsPanel?'st-mount':undefined);
   const aa=E('div',undefined,'st-actions');aa.append(A('Apri Attività › Automazioni','/radix-sales.html#tasks','st-btn'));
@@ -198,13 +201,118 @@ const R={
   for(const [entity,label] of [['companies','Aziende'],['contacts','Contatti']]){const f=X.of(defs,entity),box=E('div',undefined,'st-field-group');box.append(E('strong',label));
    if(!f.length)box.append(E('span','Nessun campo aggiunto.','st-sub'));else{const ul=E('ul');for(const x of f)ul.append(E('li',x.label));box.append(ul)}list.append(box)}
  },
+ // «Piano e pagamento» (product only): the plan, the trial and this month's limits.
+ async piano(out){
+  await workspaces();if(needWorkspace(out))return;
+  out.append(await planCard());
+ },
+ // «Valuta» (Francesco, 5/12): its own entry, so it is found at once (the English clients work in pounds).
+ async valuta(out){
+  await workspaces();if(needWorkspace(out))return;
+  out.append(await currencyCard(C.canManage(role())));
+ },
+ // «Dati CRM» (Francesco, 17/11): the CRM's own data pages, out of the Sales menu and reachable from here.
+ async dati(out){
+  const crm=PRODUCT?'/crm':'/radix-sales.html';
+  const groups=[['Struttura del CRM','Chi lavora nel workspace e come sono fatte le trattative.',[['#members','Membri'],['#processes','Processi di vendita'],['#stages','Fasi']]],
+   ['Elenchi completi','Tutti i record, uno per riga, con modifica e cancellazione.',[['#opportunities','Opportunità'],['#leads','Lead'],['#interactions','Interazioni']]]];
+  for(const [title,hint,links] of groups){const c=card(title,hint);const ul=E('ul','', 'st-links');for(const [h,label] of links){const li=E('li');li.append(A(label,crm+h));ul.append(li)}c.append(ul);out.append(c)}
+ },
  async crediti(out){
   const c=card('Crediti e fatturazione','In arrivo: qui vedrai i crediti AI usati dal team, il piano attivo e le fatture di RADIX.','st-soon');
   c.append(E('span','In arrivo','st-badge'));out.append(c);
  }
 };
+// The workspace currency, remembered for the pages of this browser (lib/radix-i18n.js «rx-ws-currency»): a change reloads.
+function rememberCurrency(code){const I=root.RadixI18n;if(!I||!I.saveWsCurrency)return false;let before=null;try{before=localStorage.getItem(I.WS_KEY)}catch{}if(before===code)return false;return I.saveWsCurrency(root,code)}
+async function currencyCard(manage){
+ const I=root.RadixI18n,codes=(I&&I.CODES)||['EUR'];
+ const c=card('Valuta','La valuta in cui il workspace scrive importi, preventivi e report, in italiano e in inglese. Cambia come gli importi vengono mostrati: i valori salvati restano gli stessi.');
+ let names=null;try{names=new Intl.DisplayNames(['it'],{type:'currency'})}catch{names=null}
+ const label=code=>code+(names?' ('+names.of(code)+')':'');
+ let current='EUR',pending=false,st={};
+ try{const d=await api('workspace_settings');st=d.settings||{};current=(d.settings&&d.settings.currency)||'EUR';pending=!!(d.settings&&d.settings.pending)}catch(e){c.append(E('p',e.message,'st-err'));return c}
+ if(rememberCurrency(current)){location.reload();return c}
+ if(!manage||pending){c.append(E('p','Valuta: '+label(current),'st-strong'));c.append(E('p',pending?'La scelta della valuta si attiva con l’aggiornamento dell’archivio (migrazione sales 021).':'La valuta la cambiano owner e admin.','st-note'));return c}
+ const l=E('label','Valuta del workspace','st-label'),sel=E('select');sel.id='st-currency';sel.setAttribute('data-i18n-skip','');
+ for(const code of codes){const o=E('option',label(code));o.value=code;if(code===current)o.selected=true;sel.append(o)}
+ l.append(sel);
+ // Second currency and default exchange rate (migration sales 025, sales/crm-fx.js): for who buys in one currency and
+ // sells in another. Each opportunity then shows both amounts; the rate saved on an opportunity is not rewritten.
+ // One form and one button: the second list follows the currency picked above, saved or not (pounds first, euro second).
+ const fx=!st.fx_pending,exact=t=>{const x=E('span',t);x.setAttribute('data-i18n-skip','');return x};
+ const l2=E('label','Seconda valuta','st-label'),sel2=E('select');sel2.id='st-currency2';sel2.setAttribute('data-i18n-skip','');
+ const fill=()=>{const keep=sel2.options.length?sel2.value:(st.second_currency||'');sel2.replaceChildren();const none=E('option','Nessuna');none.value='';sel2.append(none);
+  for(const code of codes){if(code===sel.value)continue;const o=E('option',label(code));o.value=code;if(code===keep)o.selected=true;sel2.append(o)}};
+ fill();l2.append(sel2);
+ const l3=E('label',undefined,'st-label'),unit=exact(''),rate=E('input');rate.id='st-rate';rate.type='text';rate.inputMode='decimal';rate.autocomplete='off';rate.placeholder=I&&I.en?'1.15':'1,15';
+ rate.value=st.exchange_rate?(I&&I.en?String(st.exchange_rate):String(st.exchange_rate).replace('.',',')):'';
+ const drawUnit=()=>{unit.textContent=sel2.value?' (1 '+sel.value+' = … '+sel2.value+')':'';l3.hidden=!sel2.value};
+ l3.append('Cambio',unit,rate);drawUnit();
+ sel.addEventListener('change',()=>{fill();drawUnit()});sel2.addEventListener('change',drawUnit);
+ const msg=E('p','','st-note');msg.setAttribute('role','status');
+ const save=B('Salva',async()=>{if(S.busy)return;
+  const raw=rate.value.trim().replace(/\s/g,'').replace(',','.'),n=raw?Number(raw):null;
+  if(fx&&sel2.value&&(n===null||!/^\d+(\.\d+)?$/.test(raw)||!(n>0))){msg.textContent='Scrivi il cambio: un numero maggiore di zero, ad esempio 1,15.';rate.focus();return}
+  const data={};if(sel.value!==current)data.currency=sel.value;
+  if(fx){data.second_currency=sel2.value||null;data.exchange_rate=sel2.value?n:null}
+  if(!Object.keys(data).length)return;
+  S.busy=true;save.disabled=true;msg.textContent='Salvataggio…';
+  try{const d=await api('workspace_settings',{body:{workspace:S.workspace,entity:'workspace_settings',action:'update',data}});st=d.settings||st;current=st.currency||sel.value;
+   msg.textContent=st.second_currency?'Salvato. Le opportunità hanno anche l’importo nella seconda valuta.':'Salvato: una sola valuta.';if(rememberCurrency(current))setTimeout(()=>location.reload(),600)}
+  catch(e){msg.textContent=e.message||String(e)}finally{S.busy=false;save.disabled=false}},'st-btn st-primary');
+ const a=E('div',undefined,'st-actions');a.append(save);c.append(l);
+ if(fx)c.append(E('p','Se compri in una valuta e vendi in un’altra, scegli anche la seconda: ogni opportunità ha i due importi, scrivi l’uno e l’altro si calcola. Il cambio lo fissi tu e puoi cambiarlo quando vuoi; quello già salvato sulle opportunità resta com’era.','st-note'),l2,l3);
+ else c.append(E('p','La seconda valuta con il cambio si attiva con l’aggiornamento dell’archivio (migrazione sales 025).','st-note'));
+ c.append(a,msg);return c;
+}
+// Sales Orbis: the plan of the workspace (api/_sales_plan.js), read only; it is changed by whoever sells it.
+const PLAN_TEXT={prova:['Prova','Tutto incluso, Copilota e Lead Intelligence compresi, per il periodo di prova.'],
+ completo:['Completo','Il CRM completo: aziende, contatti, pipeline, attività, posta, campagne e vendite. Il Copilota è nei piani Avanzato ed Extreme.'],
+ avanzato:['Avanzato','Il CRM completo e il Copilota. Lead Intelligence è nel piano Extreme.'],
+ extreme:['Extreme','Il CRM completo, il Copilota e Lead Intelligence.']};
+// Price per user per month, in euro (the amount charged is the one of the Stripe price: STRIPE_PRICE_* on the server).
+const PLAN_PRICE={completo:8,avanzato:17,extreme:59};
+// The monthly limits of the plan, for the signed-in user (api/_sales_plan.js).
+const PLAN_METER=[['ai','Richieste al Copilota: {0} su {1}'],['lead','Ricerche email a pagamento: {0} su {1}'],['send','Email messe in coda: {0} su {1}']];
+async function planCard(){
+ const c=card('Piano','Il piano Sales Orbis di questo workspace.');
+ let s={};try{const d=await api('workspace_settings');s=d.settings||{}}catch(e){c.append(E('p',e.message,'st-err'));return c}
+ const plan=PLAN_TEXT[s.plan]?s.plan:'prova',t=PLAN_TEXT[plan];rememberPlan(plan);
+ c.append(E('p','Piano: '+t[0],'st-strong'),E('p',t[1],'st-note'));
+ // The trial (migration sales 027): days left, the last day in full, and what happens next.
+ const tr=s.trial;
+ if(tr&&tr.ends){const day=new Date(tr.ends).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Rome'});
+  const p=E('p',tr.expired?'La prova è finita il '+day+'.':tr.daysLeft===1?'Ultimo giorno di prova: finisce il '+day+'.':'La prova finisce il '+day+': restano '+tr.daysLeft+' giorni.','st-strong');
+  if(tr.expired||tr.daysLeft<=5)p.classList.add('st-warn');c.append(p)}
+ // Paying online (api/_sales_billing.js): only when the site has Stripe set up, and only owner and admin see the buttons.
+ const buy=Array.isArray(s.buy)?s.buy.filter(p=>PLAN_TEXT[p]&&p!=='prova'):[],manage=C.canManage(role());
+ const pay=async(action,data,b)=>{b.disabled=true;error('');notice('Apro la pagina di pagamento…');
+  try{const d=await api('billing',{body:{workspace:S.workspace,entity:'billing',action,data}});if(d&&typeof d.url==='string'&&/^https:\/\//.test(d.url)){location.href=d.url;return}throw new Error('Pagina di pagamento non disponibile: riprova tra poco.')}
+  catch(e){notice('');error(e.message);b.disabled=false}};
+ if(new URLSearchParams(location.search).get('pagamento')==='ok')c.append(E('p','Pagamento ricevuto, grazie. Il piano si aggiorna entro pochi secondi: se vedi ancora quello vecchio, ricarica la pagina.','st-strong'));
+ if(buy.length&&manage&&s.subscribed){
+  c.append(E('p','Carta, fatture, numero di utenti, cambio di piano e disdetta si gestiscono nella pagina sicura di Stripe.','st-note'));
+  const row=E('div',undefined,'st-actions'),b=B('Gestisci abbonamento',()=>pay('portal',{},b),'st-btn st-primary');row.append(b);c.append(row);
+ }else if(buy.length&&manage){
+  c.append(E('p','Scegli un piano','st-strong'),E('p','Si paga con carta nella pagina sicura di Stripe, un utente per ogni persona del workspace. Prima di pagare vedi il totale; puoi disdire quando vuoi.','st-note'));
+  const list=E('div',undefined,'st-plans');
+  for(const p of buy){const box=E('div',undefined,'st-plan'+(p===plan?' st-plan-on':''));box.append(E('b',PLAN_TEXT[p][0]),E('span',PLAN_PRICE[p]+' € per utente al mese','st-plan-price'),E('small',PLAN_TEXT[p][1]));
+   const b=B('Scegli '+PLAN_TEXT[p][0],()=>pay('checkout',{plan:p},b),'st-btn st-primary');box.append(b);list.append(box)}
+  c.append(list);
+ }else if(buy.length&&plan==='prova')c.append(E('p','Il piano lo sceglie e lo paga un owner o un admin del workspace.','st-note'));
+ else if(plan==='prova'){const how=E('p','Per continuare dopo la prova scegli un piano: Completo, Avanzato o Extreme. Scrivi a ','st-note');const m=A('sales@salesorbis.com','mailto:sales@salesorbis.com');m.setAttribute('data-i18n-skip','');how.append(m,' e lo attiviamo noi; i tuoi dati restano dove sono.');c.append(how)}
+ const lim=s.limits||{},use=s.usage||{},rows=PLAN_METER.filter(([k])=>lim[k]>0);
+ if(rows.length){
+  c.append(E('p','I tuoi limiti di questo mese','st-strong'));
+  const ul=E('ul',undefined,'st-list');rows.forEach(([k,txt])=>ul.append(E('li',txt.replace('{0}',String(use[k]||0)).replace('{1}',String(lim[k])))));
+  c.append(ul,E('p','Si azzerano il primo di ogni mese.','st-note'));
+ }
+ return c;
+}
+function rememberPlan(plan){try{localStorage.setItem('rx-ws-plan',plan)}catch{}}
 async function show(){
- const id=C.sectionFromHash(location.hash),gen=++S.gen;S.section=id;
+ const id=C.sectionFromHash(location.hash,PRODUCT),gen=++S.gen;S.section=id;
  drawNav();drawWorkspace();error('');notice('');
  const out=$('st-section');if(!out)return;out.replaceChildren();
  const s=C.SECTIONS.find(x=>x.id===id);const h=E('header',undefined,'st-section-head');h.append(E('h2',s.label),E('p',s.hint,'st-sub'));out.append(h);
@@ -212,6 +320,8 @@ async function show(){
  try{await R[id](body)}catch(e){if(gen===S.gen)error(e.message||String(e))}
 }
 function start(){
+ if(PRODUCT){document.title='Sales Orbis · Impostazioni';const eb=document.querySelector('.st-eyebrow');if(eb)eb.textContent='Sales Orbis · Impostazioni';
+  const lead=document.querySelector('.st-lead');if(lead)lead.textContent='Profilo e password, chi lavora nel workspace, caselle email, calendari, valuta e regole del CRM: tutto in un posto.'}
  const sel=$('st-workspace');if(sel)sel.addEventListener('change',()=>{if(S.busy){sel.value=S.workspace;return}S.workspace=sel.value||null;show()});
  root.addEventListener('hashchange',show);
  me();show();

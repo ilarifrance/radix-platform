@@ -10,9 +10,9 @@ const content=document.getElementById('content'),wsSelect=document.getElementByI
 const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n};
 const initials=t=>String(t||'').trim().split(/\s+/).filter(w=>/^[\p{L}\p{N}]/u.test(w)).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 const money=c=>new Intl.NumberFormat('it-IT',{maximumFractionDigits:0}).format(Number(c||0)/100);
-const day=v=>{if(!v)return'';const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('it-IT',{day:'2-digit',month:'short',timeZone:'Europe/Rome'}):''};
+const day=v=>{if(!v)return'';const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('it-IT',{day:'2-digit',month:'short',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}):''};
 const ago=v=>{const d=new Date(v);if(!Number.isFinite(d.getTime()))return'';const n=Math.round((Date.now()-d)/864e5);return n<=0?'oggi':n===1?'ieri':n+' g fa'};
-const KIND={email:'Email',call:'Call',meeting:'Meeting',note:'Nota',linkedin:'LinkedIn'};
+const KIND={email:'Email',call:'Chiamata',meeting:'Incontro',note:'Nota',linkedin:'LinkedIn'};
 const state={selected:null};
 
 const scoreOf=(d,c)=>window.RadixCrmScore?window.RadixCrmScore.score(c,{interactions:d.interactions,opportunities:d.opportunities,stages:d.stages}):null;
@@ -56,11 +56,15 @@ function sheet(d,c,card){const f=facts(d,c);const s=E('div',undefined,'cx-detail
   const txt=E('div');if(f.opps.length)txt.append(E('span','Trattativa aperta','cx-chip'));txt.append(E('h2',c.name),E('p',f.company?.name||'Azienda non collegata','cx-sub'));
   const sc=scoreOf(d,c);if(sc){const r=E('p',undefined,'cx-score-line');r.append(badge(sc),E('span',window.RadixCrmScore.explain(sc)));txt.append(r)}
   const tags=E('div',undefined,'cx-tags');tags.append(E('span',f.opps.length+' opportunità'),E('span',f.open.length+' attività aperte'),E('span',f.inter.length+' interazioni'));txt.append(tags);id.append(txt);top.append(id);
-  const acts=E('div',undefined,'cx-actions');for(const b of card.querySelectorAll('button')){const label=(n=>globalThis.RadixI18n?RadixI18n.source(n):(n?n.textContent:''))(b).trim();if(!/^(Customer360|Messaggio LinkedIn|Modifica|Elimina|Esporta dati \(GDPR\)|Anonimizza \(GDPR\))$/.test(label))continue;const x=E('button',label,/^(Elimina|Anonimizza)/.test(label)?'danger':label==='Customer360'?'primary':'');x.type='button';x.disabled=b.disabled;x.addEventListener('click',()=>b.click());acts.append(x)}top.append(acts);s.append(top);
+  const acts=E('div',undefined,'cx-actions');for(const b of card.querySelectorAll('button')){const label=(n=>globalThis.RadixI18n?RadixI18n.source(n):(n?n.textContent:''))(b).trim();if(!/^(Customer360|Messaggio LinkedIn|Apri scheda|Modifica|Elimina|Esporta dati \(GDPR\)|Anonimizza \(GDPR\))$/.test(label))continue;const x=E('button',label,/^(Elimina|Anonimizza)/.test(label)?'danger':(label==='Customer360'||label==='Apri scheda')?'primary':'');x.type='button';x.disabled=b.disabled;x.addEventListener('click',()=>b.click());acts.append(x)}
+  // Two buttons in sight (open, edit); delete and the GDPR commands wait under «Altro».
+  const rare=[...acts.children].filter(x=>/^(Elimina|Esporta dati|Anonimizza)/.test(x.textContent));
+  if(rare.length){const more=E('details',undefined,'cx-more');more.append(E('summary','Altre azioni'));const box=E('div',undefined,'cx-more-list');box.append(...rare);more.append(box);acts.append(more)}
+  top.append(acts);s.append(top);
   const grid=E('div',undefined,'cx-grid');
   const act=E('section',undefined,'cx-panel');act.append(E('h3','Attività recenti'));const ul=E('ul',undefined,'cx-timeline');
   if(!f.inter.length)ul.append(E('li','Nessuna interazione registrata.','cx-empty'));for(const i of f.inter.slice(0,4)){const li=E('li');li.append(E('b',(KIND[i.kind]||i.kind||'Interazione')+' · '+i.title),E('small',day(i.occurred_at)));ul.append(li)}act.append(ul);
-  const deals=E('section',undefined,'cx-panel');deals.append(E('h3','Deal collegati'));if(!f.opps.length)deals.append(E('p','Nessuna opportunità collegata.','cx-empty'));
+  const deals=E('section',undefined,'cx-panel');deals.append(E('h3','Opportunità collegate'));if(!f.opps.length)deals.append(E('p','Nessuna opportunità collegata.','cx-empty'));
   for(const o of f.opps.slice(0,4)){const r=E('div',undefined,'cx-deal');const t=E('div');t.append(E('b',o.title),E('small',money(o.amount_cents)+' · '+(f.stage(o.stage_id)||'fase non impostata')));r.append(t);if(o.expected_close)r.append(E('span',day(o.expected_close),'cx-pill'));deals.append(r)}
   const nxt=E('section',undefined,'cx-panel');nxt.append(E('h3','Prossimi passi'));if(!f.open.length)nxt.append(E('p','Nessuna attività aperta.','cx-empty'));
   for(const t of f.open.slice(0,4)){const r=E('div',undefined,'cx-deal');const x=E('div');x.append(E('b',t.title),E('small',(t.priority?'Priorità '+t.priority+' · ':'')+(day(t.due_at)||'senza scadenza')));r.append(x);nxt.append(r)}
@@ -77,7 +81,8 @@ async function render(){const section=document.getElementById('contacts');if(!se
   if(!cards.some(x=>x.contact.id===state.selected))state.selected=cards[0].contact.id;
   const sel=cards.find(x=>x.contact.id===state.selected);
   const root=E('div',undefined,'cx');root.append(table(d,cards),sheet(d,sel.contact,sel.card));
-  const after=section.querySelector(':scope>p.muted')||section.querySelector(':scope>form');after?after.after(root):section.append(root);
+  const after=section.querySelector(':scope>.lv')||section.querySelector(':scope>p.muted')||section.querySelector(':scope>form');// below the list header (crm-list.js): Schede/Tabella stays on top
+  after?after.after(root):section.append(root);
   document.documentElement.classList.add('cx-on');requestAnimationFrame(()=>{busy=false;if(!section.isConnected)later()})}
 
 let q=false;const later=()=>{if(busy||q)return;q=true;setTimeout(()=>{q=false;render()},60)};

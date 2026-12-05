@@ -21,3 +21,11 @@ test('planPlaybook falls back to the current user when the deal has no owner',()
   const p=planPlaybook({id:'o',stage_id:'s4'},stages,[],{now:0,assignee:3});
   assert.equal(p.playbook,GENERIC);assert.equal(p.create[0].assignee_id,3);
 });
+
+test('playbook: English stage names get the same steps as the Italian ones', () => {
+  const P = require('../sales/crm-playbook-core.js');
+  const id = t => P.playbookFor({ title: t }).id;
+  assert.equal(id('New'), 'nuovo'); assert.equal(id('Qualified'), 'qualifica'); assert.equal(id('Proposal sent'), 'proposta');
+  assert.equal(id('Negotiation'), 'trattativa'); assert.equal(id('Won'), 'vinto'); assert.equal(id('test'), 'generico');
+  assert.equal(id('Renewal'), 'generico');
+});

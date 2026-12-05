@@ -30,7 +30,7 @@ function forecast(opportunities,stages){
 function closings(opportunities,stages,now){
   const byId=new Map((stages||[]).filter(Boolean).map(s=>[s.id,s]));
   const prob=v=>{if(v==null||v==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:null};
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome'}).format(now instanceof Date?now:new Date(now??Date.now()));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}).format(now instanceof Date?now:new Date(now??Date.now()));
   const ym=today.slice(0,7),months=[ym];for(let i=1;i<3;i++){const [y,m]=months[i-1].split('-').map(Number);months.push(m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0'))}
   const b=()=>({count:0,total:0,weighted:0});const r={overdue:b(),months:months.map(month=>({month,...b()})),later:b(),undated:b()};
   for(const o of opportunities||[]){if(!isOpen(o))continue;const v=Number(o.amount_cents)||0,p=prob(o.probability)??prob(byId.get(o.stage_id)?.probability)??0;
@@ -262,7 +262,9 @@ function simPanel(all){const b=simBaseline(all,Date.now());
   const hl=E('label');const hz=E('select');hz.name='months';for(const m of [3,6,12]){const o=E('option',m+' mesi');o.value=String(m);hz.append(o)}hz.value=String(simEdits.months||6);hl.append(E('span','Orizzonte'),hz,E('small','Pipeline aperta: '+eur(b.openTotal)+' su '+b.openCount+' opp.'));form.append(hl);
   const out=E('div',undefined,'an-sim-out');p.append(form,out);
   const draw=()=>{const val=k=>inputs[k].value===''?null:Number(inputs[k].value);const miss=fields.filter(f=>val(f[0])==null).map(f=>f[1].replace(/ \(.*\)$/,'').toLowerCase());out.replaceChildren();
-    if(miss.length){out.append(E('p','Per simulare inserisci: '+miss.join(', ')+'.','an-note'));return}
+    // In English each missing field is translated first, so the whole sentence matches the dictionary (lib/radix-i18n.js).
+    const tr=x=>window.RadixI18n&&window.RadixI18n.en?window.RadixI18n.t(x):x;
+    if(miss.length){out.append(E('p','Per simulare inserisci: '+miss.map(tr).join(', ')+'.','an-note'));return}
     const r=simulate({openTotal:b.openTotal,winRate:val('winRate'),avgDeal:val('avgDeal')*100,newPerMonth:val('newPerMonth'),cycleMonths:val('cycleMonths'),months:Number(hz.value)});
     const line=(a,c)=>{const x=E('p',undefined,'an-line');x.append(E('span',a),E('b',c));out.append(x)};
     line('Incasso simulato in '+r.months+' mesi',eur(r.total));line('Dalla pipeline aperta',eur(r.fromPipeline));line('Da nuove opportunità',eur(r.fromNew)+(r.deals?' · circa '+r.deals.toLocaleString('it-IT')+' contratti':''));

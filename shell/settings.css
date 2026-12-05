@@ -109,3 +109,18 @@ body.st-sales{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:
 .st-invite{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--crm-line)}
 .st-invite input[type=email]{flex:1 1 220px;min-width:0}
 @media (max-width:620px){.st-members li{flex-direction:column;align-items:flex-start}.st-member-acts{justify-content:flex-start}}
+.st-list{margin:4px 0 6px;padding-left:18px;display:grid;gap:4px;font-size:14px}
+/* Labels with their control underneath (currency card and the other small forms), and no empty status strips. */
+.st-label{display:block;max-width:380px;font-size:14px;font-weight:600;color:var(--crm-ink,inherit)}
+.st-label select,.st-label input:not([type=checkbox]):not([type=radio]){display:block;width:100%;margin-top:6px;font-weight:400}
+.st-note:empty{display:none}
+.st-warn{color:var(--crm-err)}
+
+/* Piano e pagamento: the plans that can be bought online. */
+.st-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0}
+.st-plan{display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;padding:16px;border:1px solid var(--crm-line);border-radius:12px;background:var(--crm-card)}
+.st-plan.st-plan-on{border-color:var(--crm-accent)}
+.st-plan b{font-size:17px}
+.st-plan-price{font-size:15px;font-weight:600;color:var(--crm-accent)}
+.st-plan small{font-size:13px;color:var(--crm-muted)}
+.st-plan .st-btn{justify-content:center;margin-top:4px}

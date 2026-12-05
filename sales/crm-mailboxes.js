@@ -13,7 +13,7 @@ const B=(text,fn,cls)=>{const b=E('button',text,cls);b.type='button';b.addEventL
 const app=()=>root.RadixSalesApp;
 const post=(entity,action,data)=>app().api(entity,{body:{workspace:app().state.workspace,entity,action,data}});
 async function run(label,fn){const a=app();if(a.state.busy)return false;a.lock(true);a.error('');a.notice(label);let ok=false;try{await fn();ok=true}catch(e){a.error(e.message||String(e))}finally{a.lock(false)}return ok}
-const when=t=>t?new Date(t).toLocaleString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}):'—';
+const when=t=>t?new Date(t).toLocaleString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}):'—';
 const STATUS={active:'Attiva',paused:'In pausa',error:'Ferma per errore'};
 const n=(k,one,many)=>k+' '+(k===1?one:many);
 const field=(label,input,hint)=>{const l=E('label',undefined,'crm-mb-field');l.append(E('span',label),input);if(hint)l.append(E('small',hint,'muted'));return l};
@@ -31,7 +31,7 @@ function panel(){
   if(root.RadixCrmSendDirect)root.RadixCrmSendDirect.reset();
   let d;try{d=await app().api('mailboxes',{})}catch(e){list.replaceChildren(E('p',e.message,'notice'));return}
   render(d);
-  if(!shown){shown=true;const sp=new URLSearchParams(location.search),r=sp.get('ms');if(r){box.open=true;if(r==='ok')app().notice('Casella Microsoft 365 collegata. Usa «Prova invio» per verificarla.');else app().error(sp.get('msg')||'Collegamento Microsoft non riuscito.')}}
+  if(!shown){shown=true;const sp=new URLSearchParams(location.search),r=sp.get('ms');if(r){box.open=true;if(r==='ok')app().notice('Casella collegata. Usa «Prova invio» per verificarla.');else app().error(sp.get('msg')||'Collegamento della casella non riuscito.')}}
  }
  let shown=false;
  function render(d){
@@ -46,7 +46,7 @@ function panel(){
  function card(m,manage){
   const c=E('div',undefined,'crm-mb-card');c.dataset.status=m.status;
   const head=E('div',undefined,'crm-mb-head');head.append(E('strong',m.label),E('span',STATUS[m.status]||m.status,'crm-mb-badge'));
-  c.append(head,E('p',(m.from_name?m.from_name+' · ':'')+m.from_email+' · '+(m.provider==='microsoft'?'Microsoft 365':m.smtp_host+':'+m.smtp_port),'muted'));
+  c.append(head,E('p',(m.from_name?m.from_name+' · ':'')+m.from_email+' · '+(m.provider==='microsoft'?'Microsoft 365':m.provider==='google'?'Google':m.smtp_host+':'+m.smtp_port),'muted'));
   c.append(E('p','Oggi: '+m.today_planned+' di '+m.today_limit+' email'+(m.today_limit<m.daily_limit?' (riscaldamento, poi '+m.daily_limit+' al giorno)':' al giorno')+' · password salvata: '+(m.password_saved?'sì':'no'),'crm-mb-meta'));
   if(m.last_error)c.append(E('p','Ultimo errore: '+m.last_error,'crm-mb-error'));
   if(!manage)return c;
@@ -54,7 +54,7 @@ function panel(){
   acts.append(B('Prova invio',()=>testSend(m)));
   if(m.status==='active')acts.append(B('Metti in pausa',()=>act(m,'pause','Mettere in pausa «'+m.label+'»? Le email in coda per questa casella aspettano finché non la riattivi.')));
   else acts.append(B('Riattiva',()=>act(m,'resume','Riattivare «'+m.label+'»? Le email in coda ripartono dal prossimo giro (ogni 10 minuti).')));
-  if(m.provider!=='microsoft')acts.append(B('Cambia password',()=>{if(c.querySelector('.crm-mb-pass'))return;const f=E('div',undefined,'actions crm-mb-pass'),p=input('password',{maxLength:200,autocomplete:'new-password',placeholder:'Nuova password per le app'});p.setAttribute('aria-label','Nuova password per le app di '+m.label);
+  if(m.provider!=='microsoft'&&m.provider!=='google')acts.append(B('Cambia password',()=>{if(c.querySelector('.crm-mb-pass'))return;const f=E('div',undefined,'actions crm-mb-pass'),p=input('password',{maxLength:200,autocomplete:'new-password',placeholder:'Nuova password per le app'});p.setAttribute('aria-label','Nuova password per le app di '+m.label);
    f.append(p,B('Salva password',async()=>{if(p.value.trim()&&await save('update',{id:m.id,password:p.value},'Password di «'+m.label+'» aggiornata.'))p.value=''},'primary'),B('Annulla',()=>f.remove()));c.append(f);p.focus()}));
   acts.append(B('Elimina',()=>act(m,'delete','Eliminare la casella «'+m.label+'»? Le email in coda per questa casella verranno annullate (quelle già inviate restano nello storico).'),'danger'));
   c.append(acts);return c;
@@ -73,7 +73,7 @@ function panel(){
  async function save(action,data,done){if(await run('Salvo la casella…',()=>post('mailboxes',action,data))){app().notice(done);refresh();return true}return false}
  function addForm(info){
   const wrap=E('div',undefined,'crm-mb-add');wrap.append(E('h4','Aggiungi una casella'));
-  const kind=E('select');for(const [v,t] of [['gmail','Gmail o Google Workspace'],['microsoft','Microsoft 365 / Outlook (accesso con OAuth)'],['smtp','Altro server SMTP']]){const o=E('option',t);o.value=v;kind.append(o)}
+  const kind=E('select');for(const [v,t] of [['google','Google (Gmail o Google Workspace) con un clic'],['microsoft','Microsoft 365 / Outlook (accesso con OAuth)'],['gmail','Gmail con password per le app'],['smtp','Altro server SMTP']]){const o=E('option',t);o.value=v;kind.append(o)}
   const label=input('text',{maxLength:60,placeholder:'Ad esempio: Commerciale Anna'}),fromName=input('text',{maxLength:80,placeholder:'Anna Rossi · RADIX'}),from=input('email',{maxLength:254,placeholder:'anna@azienda.it',autocomplete:'off'});
   const host=input('text',{maxLength:253,value:'smtp.gmail.com'}),port=E('select');for(const p of [465,587,25,2525]){const o=E('option',String(p));o.value=String(p);port.append(o)}
   const user=input('text',{maxLength:254,placeholder:'di solito uguale all’email mittente',autocomplete:'off'}),pass=input('password',{maxLength:200,autocomplete:'new-password',placeholder:'16 lettere, ad esempio abcd efgh ijkl mnop'});
@@ -84,7 +84,9 @@ function panel(){
   const smtp=E('div',undefined,'crm-mb-grid');smtp.append(field('Server SMTP',host),field('Porta',port,'465 = connessione sicura (SSL); 587 = STARTTLS'),field('Utente SMTP',user));
   const msHelp=E('div',undefined,'crm-mb-help');msHelp.append(E('strong','Collegamento con Microsoft 365'),E('p','Premi «Collega con Microsoft 365»: accedi con l’account della casella e consenti a RADIX di inviare email a tuo nome. Non serve password per le app e funziona anche se l’azienda ha disattivato l’SMTP. L’indirizzo mittente è quello dell’account che accedi.'));
   if(!info.microsoft)msHelp.append(E('p','Non ancora attivo sul server: mancano MS_CLIENT_ID e MS_CLIENT_SECRET nelle variabili d’ambiente.','notice'));
-  const sync=()=>{const g=kind.value==='gmail',ms=kind.value==='microsoft';help.hidden=!g;msHelp.hidden=!ms;smtp.hidden=g||ms;fromF.hidden=ms;passF.hidden=ms;addB.hidden=ms;msB.hidden=!ms;if(g){host.value='smtp.gmail.com';port.value='465'}};kind.addEventListener('change',sync);
+  const goHelp=E('div',undefined,'crm-mb-help');goHelp.append(E('strong','Collegamento con Google'),E('p','Premi «Collega con Google»: accedi con l’account della casella e lascia spuntati i permessi che Google propone (inviare email a tuo nome e gestire gli eventi del calendario). Non serve password per le app. L’indirizzo mittente è quello dell’account con cui accedi.'));
+  if(!info.google)goHelp.append(E('p','Non ancora attivo sul server: mancano GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nelle variabili d’ambiente.','notice'));
+  const sync=()=>{const g=kind.value==='gmail',go=kind.value==='google',ms=kind.value==='microsoft'||go;help.hidden=!g;msHelp.hidden=kind.value!=='microsoft';goHelp.hidden=!go;smtp.hidden=g||ms;fromF.hidden=ms;passF.hidden=ms;addB.hidden=ms;msB.hidden=kind.value!=='microsoft';goB.hidden=!go;if(g){host.value='smtp.gmail.com';port.value='465'}};kind.addEventListener('change',sync);
   const fromF=field('Email mittente',from),passF=field('Password per le app',pass,'Viene cifrata e non sarà più mostrata.');
   const grid=E('div',undefined,'crm-mb-grid');grid.append(field('Tipo',kind),field('Nome della casella',label),field('Nome mittente',fromName,'Facoltativo: come appare a chi riceve'),fromF,passF,field('Limite al giorno',limit,'Da 1 a 50.'));
   const addB=B('Salva casella',async()=>{
@@ -97,7 +99,12 @@ function panel(){
    let r;if(!await run('Apro Microsoft…',async()=>{const data={label:label.value,daily_limit:Number(limit.value)};if(fromName.value.trim())data.from_name=fromName.value;r=(await post('mailboxes','oauth_start',data)).rows[0]}))return;
    if(r&&r.oauth_url)location.href=r.oauth_url;
   },'primary');
-  wrap.append(grid,smtp,help,msHelp,E('div',undefined,'actions'));wrap.lastChild.append(addB,msB);sync();
+  const goB=B('Collega con Google',async()=>{
+   if(!label.value.trim()){app().error('Scrivi il nome della casella.');return}
+   let r;if(!await run('Apro Google…',async()=>{const data={label:label.value,daily_limit:Number(limit.value),provider:'google'};if(fromName.value.trim())data.from_name=fromName.value;r=(await post('mailboxes','oauth_start',data)).rows[0]}))return;
+   if(r&&r.oauth_url)location.href=r.oauth_url;
+  },'primary');
+  wrap.append(grid,smtp,help,msHelp,goHelp,E('div',undefined,'actions'));wrap.lastChild.append(addB,msB,goB);sync();
   return wrap;
  }
  return box;

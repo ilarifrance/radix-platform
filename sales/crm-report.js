@@ -18,7 +18,7 @@ const cut=(s,n)=>{s=String(s);return s.length>n?s.slice(0,n-1)+'…':s};
 const PAGE=100,CHART_MAX=30,DRILL_MAX=200;
 const OPENS=['companies','contacts','opportunities'],SECTION={tasks:'#tasks',tickets:'#tickets',leads:'#leads'};
 
-const st={def:{...R.PRESETS[0].def},active:'preset:'+R.PRESETS[0].id,name:R.PRESETS[0].name,drill:null,saved:null,savedError:'',msg:'',loading:false};
+const st={def:{...R.PRESETS[0].def},active:'preset:'+R.PRESETS[0].id,name:R.PRESETS[0].name,drill:null,saved:null,savedError:'',msg:'',loading:false,extra:[],compare:false};
 const cache=new Map();let cacheWs=null;
 const ws=()=>app()?.state?.workspace||null;
 async function readAll(entity){const out=[];let capped=false;
@@ -31,10 +31,21 @@ async function dataFor(def){const [main,...look]=await Promise.all([entityRows(d
 async function loadSaved(){if(st.saved)return;try{const out=[];for(let offset=0;offset<1000;offset+=PAGE){const d=await app().api('segments',{offset});const rows=d.rows||[];out.push(...rows);if(rows.length<PAGE)break}st.saved=out.filter(R.isReport);st.savedError=''}catch(e){st.saved=[];st.savedError='Report salvati non disponibili: '+e.message}}
 const post=(entity,action,data)=>app().api(entity,{body:{workspace:ws(),entity,action,data}});
 
-function ensure(){if(!nav.querySelector('a[href="#report"]')){const a=E('a','Report');a.href='#report';const c=nav.querySelector('a[href="#analytics"]')||nav.querySelector('a[href="#calendar"]');c?c.after(a):nav.append(a)}
+// Sales Orbis: no «Report» menu entry, the page is the Report tab of Analisi (crm-analisi-tabs.js).
+function ensure(){if(!window.RadixCrmProduct?.here()&&!nav.querySelector('a[href="#report"]')){const a=E('a','Report');a.href='#report';const c=nav.querySelector('a[href="#analytics"]')||nav.querySelector('a[href="#calendar"]');c?c.after(a):nav.append(a)}
  if((location.hash||'')!=='#report'){document.getElementById('report')?.remove();return null}
  let s=document.getElementById('report');if(!s||s.parentNode!==content){s=E('section',undefined,'panel rp-section');s.id='report';const r=E('div',undefined,'row');r.append(E('h2','Report'));s.append(r);content.append(s)}
  content.querySelectorAll(':scope>section.rx-view').forEach(x=>{if(x!==s)x.classList.remove('rx-view')});s.classList.add('rx-view');document.documentElement.classList.add('rx-has-view');return s}
+
+/* ---------- indicators and comparison ---------- */
+// The period of the same length just before the report's own; null when the report has no closed period.
+const dayShift=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
+function prevDate(def){const w=def.date?R.dateWindow(def.date,Date.now()):null;if(!w||!w.from||!w.to)return null;
+ const len=Math.round((Date.parse(w.to+'T12:00:00Z')-Date.parse(w.from+'T12:00:00Z'))/864e5)+1;return {field:def.date.field,from:dayShift(w.from,-len),to:dayShift(w.from,-1)}}
+const dayIt=d=>new Date(d+'T12:00:00Z').toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+// Change from the earlier value to the current one, as «+12%»; «—» when there is nothing to compare with.
+function delta(now,before){const span=E('span','—','rp-delta');if(now==null||before==null)return span;if(!before){if(now){span.textContent='nuovo';span.classList.add('up')}return span}
+ const p=Math.round((now-before)/before*100);span.textContent=(p>0?'+':'')+p.toLocaleString('it-IT')+'%';span.classList.add(p>0?'up':p<0?'down':'flat');return span}
 
 /* ---------- builder ---------- */
 function setDef(next,keepActive){const v=R.validate(next);if(!v.ok){st.msg=v.error;draw();return}st.def=v.def;st.drill=null;st.msg='';if(!keepActive){st.active='';st.name='Report personalizzato'}draw()}
@@ -48,6 +59,13 @@ function builder(d,values){const def=st.def,e=R.ENTITIES[def.entity],box=E('sect
  row.append(field('Grafico',select('chart',Object.entries(R.CHARTS),def.chart,v=>setDef({...def,chart:v},true))));
  row.append(field('Ordina',select('sort',Object.entries(R.SORTS),def.sort,v=>setDef({...def,sort:v},true))));
  box.append(row);
+ /* indicators: more measures side by side in the table, and the same report on the period just before */
+ const opts=E('div',undefined,'rp-opts');const tick=(label,on,fn,off,why)=>{const l=E('label',undefined,'rp-tick'),c=E('input');c.type='checkbox';c.checked=on;c.disabled=!!off;if(why)l.title=why;c.addEventListener('change',()=>fn(c.checked));l.append(c,E('span',label));return l};
+ const more=Object.keys(R.MEASURES).filter(k=>k!==def.measure&&(k==='count'?false:e.amount));
+ if(more.length){opts.append(E('span','Indicatori da affiancare','rp-opts-h'));for(const k of more)opts.append(tick(R.MEASURES[k],st.extra.includes(k),on=>{st.extra=on?[...st.extra,k]:st.extra.filter(x=>x!==k);draw()}))}
+ const can=!!prevDate(def);
+ opts.append(tick('Confronta con il periodo precedente',st.compare&&can,on=>{st.compare=on;draw()},!can,can?'':'Scegli prima un periodo in «Periodo su» (ultimi giorni, oppure dal… al…)'));
+ box.append(opts);
  /* filters: the segment filters that apply, then «is one of» on a field */
  const fr=E('div',undefined,'rp-row rp-filters');
  for(const k of e.segment){const t=R.SEGMENT[k];
@@ -108,11 +126,21 @@ function chart(res,fmt,fmtShort){const groups=res.groups.slice(0,CHART_MAX),max=
  if(res.groups.length>CHART_MAX)fig.append(E('p','Il grafico mostra i primi '+CHART_MAX+' gruppi su '+res.groups.length+'; la tabella li mostra tutti.','rp-note'));
  fig.append(E('p','Clicca una barra per vedere i record del gruppo.','rp-note'));
  return fig}
-function table(res,fmt){const money=res.measure!=='count',wrap=E('div',undefined,'rp-scroll'),t=E('table',undefined,'rp-table'),hr=E('tr');
- [res.spec.label,'Record',...(money?[R.MEASURES[res.measure]]:[]),...(res.measure==='avg'?[]:['% del totale'])].forEach((x,i)=>{const th=E('th',x);if(i)th.className='num';hr.append(th)});
+function table(res,fmt,more,prev){const money=res.measure!=='count',wrap=E('div',undefined,'rp-scroll'),t=E('table',undefined,'rp-table'),hr=E('tr');
+ const main=money?R.MEASURES[res.measure]:'Record',byKey=prev&&prev.byGroup?new Map(prev.res.groups.map(g=>[g.key,g])):null,val=g=>g?(money?g.value:g.count):null;
+ [res.spec.label,'Record',...(money?[R.MEASURES[res.measure]]:[]),...more.map(m=>R.MEASURES[m.measure]),...(res.measure==='avg'?[]:['% del totale']),...(prev?['Periodo precedente','Variazione']:[])].forEach((x,i)=>{const th=E('th',x);if(i)th.className='num';hr.append(th)});
  const th=E('thead');th.append(hr);t.append(th);const tb=E('tbody');
- for(const g of res.groups){const tr=E('tr');if(st.drill===g.key)tr.className='on';const td=E('td');td.append(B(g.label,()=>{st.drill=st.drill===g.key?null:g.key;draw('.rp-drill')},'rp-link'));tr.append(td,E('td',int(g.count),'num'));if(money)tr.append(E('td',fmt(g.value),'num'));if(res.measure!=='avg')tr.append(E('td',g.share==null?'—':g.share.toLocaleString('it-IT')+'%','num'));tb.append(tr)}
- t.append(tb);const tf=E('tfoot'),fr=E('tr');fr.append(E('th','Totale'),E('th',int(res.total.count),'num'));if(money)fr.append(E('th',fmt(res.total.value),'num'));if(res.measure!=='avg')fr.append(E('th',res.groups.length?'100%':'—','num'));tf.append(fr);t.append(tf);wrap.append(t);return wrap}
+ const cmp=(tr,tag,now,before)=>{tr.append(E(tag,before==null?'—':fmt(before),'num'));const c=E(tag,undefined,'num');c.append(delta(now,before));tr.append(c)};
+ for(const g of res.groups){const tr=E('tr');if(st.drill===g.key)tr.className='on';const td=E('td');td.append(B(g.label,()=>{st.drill=st.drill===g.key?null:g.key;draw('.rp-drill')},'rp-link'));tr.append(td,E('td',int(g.count),'num'));if(money)tr.append(E('td',fmt(g.value),'num'));
+  for(const m of more)tr.append(E('td',eur(m.byKey.get(g.key)?.value??null),'num'));
+  if(res.measure!=='avg')tr.append(E('td',g.share==null?'—':g.share.toLocaleString('it-IT')+'%','num'));
+  if(prev){if(byKey)cmp(tr,'td',val(g),val(byKey.get(g.key))??(money?null:0));else tr.append(E('td','—','num'),E('td','—','num'))}
+  tb.append(tr)}
+ t.append(tb);const tf=E('tfoot'),fr=E('tr');fr.append(E('th','Totale'),E('th',int(res.total.count),'num'));if(money)fr.append(E('th',fmt(res.total.value),'num'));
+ for(const m of more)fr.append(E('th',eur(m.res.total.value),'num'));
+ if(res.measure!=='avg')fr.append(E('th',res.groups.length?'100%':'—','num'));
+ if(prev)cmp(fr,'th',money?res.total.value:res.total.count,money?prev.res.total.value:prev.res.total.count);
+ tf.append(fr);t.append(tf);wrap.append(t);return wrap}
 
 /* ---------- drill-down ---------- */
 function drill(res){const box=E('section',undefined,'rp-drill');box.tabIndex=-1;if(st.drill===null)return box;
@@ -177,10 +205,19 @@ async function draw(focus){const s=ensure();if(!s)return;const my=++seq;busy=tru
    if(canSave){if(st.active.startsWith('saved:')){acts.append(B('Aggiorna report',()=>save(true)),B('Salva come nuovo',()=>save(false),'rp-ghost'),B('Elimina',()=>removeSaved(),'rp-ghost danger'))}else acts.append(B('Salva report',()=>save(false)))}
    acts.append(B('Aggiorna dati',()=>{cache.clear();st.saved=null;draw()},'rp-ghost'));head.append(acts);out.append(head);
    const kp=E('div',undefined,'rp-kpis');const tile=(l,v)=>{const x=E('div',undefined,'rp-kpi');x.append(E('small',l),E('strong',v));return x};
-   kp.append(tile('Record',int(res.total.count)),tile('Gruppi',int(res.groups.length)));if(money)kp.append(tile(R.MEASURES[res.measure],fmt(res.total.value)));out.append(kp);
+   // Indicators side by side and the period before: the same report run again, nothing else is read.
+   const e=R.ENTITIES[res.def.entity],more=[];
+   for(const m of st.extra){if(m===res.measure||!e.amount)continue;try{const r2=R.run({...st.def,measure:m},d,Date.now());more.push({measure:m,res:r2,byKey:new Map(r2.groups.map(g=>[g.key,g]))})}catch{}}
+   let prev=null;const pd=st.compare?prevDate(st.def):null;
+   if(pd){try{prev={res:R.run({...st.def,date:pd},d,Date.now()),date:pd,byGroup:!st.def.group.startsWith('month:')}}catch{}}
+   kp.append(tile('Record',int(res.total.count)),tile('Gruppi',int(res.groups.length)));if(money)kp.append(tile(R.MEASURES[res.measure],fmt(res.total.value)));
+   for(const m of more)kp.append(tile(R.MEASURES[m.measure],eur(m.res.total.value)));
+   if(prev){const now=money?res.total.value:res.total.count,before=money?prev.res.total.value:prev.res.total.count;const x=tile('Periodo precedente',fmt(before));x.append(delta(now,before));x.title=dayIt(pd.from)+' – '+dayIt(pd.to);kp.append(x)}
+   out.append(kp);
+   if(prev)out.append(E('p','Confronto con '+dayIt(pd.from)+' – '+dayIt(pd.to)+(prev.byGroup?'.':': con i mesi come gruppi il confronto vale sul totale.'),'rp-note'));
    if(res.capped)out.append(E('p','Calcolato sui primi '+int(R.MAX_ROWS)+' record di '+R.ENTITIES[res.def.entity].label.toLowerCase()+': il CRM ne contiene di più.','rp-msg'));
    if(!res.total.count)out.append(E('p','Nessun record con questi filtri.','rp-nodata'));
-   else{if(res.def.chart!=='table')out.append(chart(res,fmt,fmtShort));out.append(table(res,fmt),drill(res))}
+   else{if(res.def.chart!=='table')out.append(chart(res,fmt,fmtShort));out.append(table(res,fmt,more,prev),drill(res))}
    main.append(out)}}
  old?old.replaceWith(wrap):s.append(wrap);
  if(ws()&&st.saved===null){loadSaved().then(()=>{if(my===seq&&s.isConnected){const l=s.querySelector('.rp-lib');l?.replaceWith(library())}})}
