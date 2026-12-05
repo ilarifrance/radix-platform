@@ -52,8 +52,9 @@ async function clear(client, kind, email) {
 // ---- the reset link ----
 function resetKey(secret) { return crypto.createHmac('sha256', String(secret)).update('radix-password-reset-v1').digest(); }
 function fingerprint(hash) { return crypto.createHash('sha256').update(String(hash || '')).digest('base64url').slice(0, 22); }
-function resetToken(user, secret, now = Date.now()) {
-  const body = Buffer.from(JSON.stringify({ p: 'reset', uid: user.id, f: fingerprint(user.password_hash), exp: Math.floor(now / 1000) + RESET_MINUTES * 60 })).toString('base64url');
+// minutes: how long the link lasts (an invitation, api/_sales_invite.js, lasts days).
+function resetToken(user, secret, now = Date.now(), minutes = RESET_MINUTES) {
+  const body = Buffer.from(JSON.stringify({ p: 'reset', uid: user.id, f: fingerprint(user.password_hash), exp: Math.floor(now / 1000) + minutes * 60 })).toString('base64url');
   return body + '.' + crypto.createHmac('sha256', resetKey(secret)).update(body).digest('base64url');
 }
 // The claims of a well-signed, unexpired reset token, or null. The fingerprint is checked against the user row afterwards.

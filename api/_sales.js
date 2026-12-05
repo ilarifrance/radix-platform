@@ -43,6 +43,8 @@ function fail(status,message){throw new SalesError(status,message);}
 const reserved=require('./_sales_reserved');
 // «I member vedono solo i propri record» (sales/crm-visibility-core.js): the SQL predicate lives in api/_sales_visibility.js.
 const vis=require('./_sales_visibility');
+const invite=require('./_sales_invite');
+const authGuard=require('./_auth_guard');
 function uuid(v){return typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);}
 function object(v){return v && typeof v==='object' && !Array.isArray(v) && Object.getPrototypeOf(v)===Object.prototype;}
 function timestamp(v){
@@ -320,6 +322,14 @@ function createHandler({getSessionUser,getStore}){
        const cal=store.sql?await msCalendar.sync(store.sql,{workspace:c.workspace,entity:c.entity,id:rid,actor:user.uid}):null;
        return res.status(200).json({rows:[row],...(cal?{calendar:cal}:{})});
      }
+     // Sales Orbis: an address without an account is invited (api/_sales_invite.js): the account is made for it and the
+     // person chooses the password from the emailed link. Owners and admins only; registration stays closed.
+     if(c.entity==='members'&&c.action==='add'&&onProduct){
+      try{return res.status(200).json({rows:[await store.memberCommand(c,user.uid)]})}
+      catch(e){if(e.status!==404)throw e;
+       if(!['owner','admin'].includes(membership.role))fail(403,'Solo owner e admin invitano nuove persone.');
+       return res.status(200).json({rows:[await invite.add({sql:store.sql,env:process.env,email:c.data.email,workspace:c.workspace,inviter:user.name||user.email,
+        lang:String((req.headers||{})['x-radix-lang']||'')==='en'?'en':'it',ip:authGuard.ipOf(req),run:()=>store.memberCommand(c,user.uid)})]})}}
      return res.status(200).json({rows:[await (c.entity==='lead_lists'?store.leadLists.command(c,user.uid):c.entity==='lead_contact_jobs'?store.leadContactJobs.command(c,user.uid):c.entity==='lead_growth_projects'?store.growthProjects.command(c,user.uid):c.entity==='members'?store.memberCommand(c,user.uid):store.command(c,user.uid))]});
    }
    if(c.customFields)return res.status(200).json({rows:await store.customFields.read(c,user.uid)});

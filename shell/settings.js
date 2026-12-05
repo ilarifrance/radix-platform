@@ -121,10 +121,10 @@ const R={
    try{await api('members',{body:{workspace:S.workspace,entity:'members',action,data}});notice('Membri aggiornati.');await drawMembers()}
    catch(e){error(e.message);notice('Operazione non completata.')}finally{lock(false)}}
   if(manage){const form=E('form',undefined,'st-invite');form.setAttribute('aria-label','Aggiungi un membro');
-   const email=E('input');email.type='email';email.required=true;email.maxLength=254;email.placeholder='email dell’account RADIX';email.setAttribute('aria-label','Email');
-   const sel=roleSelect('member','Ruolo');const go=E('button','Aggiungi membro','st-btn st-primary');go.type='submit';
-   form.append(email,sel,go);form.addEventListener('submit',ev=>{ev.preventDefault();const v=email.value.trim();if(!v)return;mutate('add',{email:v,role:sel.value},'Aggiungere '+v+' come '+C.ROLE_NAMES[sel.value]+'?').then(()=>{email.value=''})});
-   head.append(form,E('p','La persona deve avere già un account RADIX: lo crea l’amministrazione. Nessuna email viene inviata.','st-note'))}
+   const email=E('input');email.type='email';email.required=true;email.maxLength=254;email.placeholder=PRODUCT?'email del collega':'email dell’account RADIX';email.setAttribute('aria-label','Email');
+   const sel=roleSelect('member','Ruolo');const go=E('button',PRODUCT?'Invita':'Aggiungi membro','st-btn st-primary');go.type='submit';
+   form.append(email,sel,go);form.addEventListener('submit',ev=>{ev.preventDefault();const v=email.value.trim();if(!v)return;mutate('add',{email:v,role:sel.value},(PRODUCT?'Invitare ':'Aggiungere ')+v+' come '+C.ROLE_NAMES[sel.value]+'?').then(()=>{email.value=''})});
+   head.append(form,E('p',PRODUCT?'Scrivi l’email del collega e scegli il ruolo. Se non ha ancora un account riceve un’email con il link per scegliere la password; il link vale 7 giorni.':'La persona deve avere già un account RADIX: lo crea l’amministrazione. Nessuna email viene inviata.','st-note'))}
   async function drawMembers(){
    try{const d=await api('members');list.replaceChildren();
     for(const m of d.rows){const li=E('li');const me=S.me&&m.id===S.me.id;li.append(E('strong',(m.name||m.email||'Membro')+(me?' · tu':'')),E('span',m.email&&m.name?m.email:'','st-sub'));
