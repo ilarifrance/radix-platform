@@ -48,7 +48,10 @@ function mount(section,kind){
  titleBox.append(E('span',NAME[kind].title,'lv-object'));
  const viewSel=E('select','', 'lv-view');viewSel.setAttribute('aria-label','Vista elenco · '+NAME[kind].title);
  for(const v of L().VIEWS[kind]){const o=E('option',v.label);o.value=v.id;viewSel.append(o)}viewSel.value=p.view;
- const meta=E('p',undefined,'lv-meta');meta.setAttribute('aria-live','polite');titleBox.append(viewSel,meta);
+ // «Schede» and «Foglio chiamate» show every loaded row: the same title and count stay in place, so the header
+ // does not jump when the view changes.
+ const still=E('p',L().VIEWS[kind][0].label,'lv-view lv-still');still.hidden=true;
+ const meta=E('p',undefined,'lv-meta');meta.setAttribute('aria-live','polite');titleBox.append(viewSel,still,meta);
  const tools=E('div',undefined,'lv-tools');
  const search=E('input');search.type='search';search.maxLength=200;search.placeholder='Cerca in questo elenco…';search.value=st[kind].query;search.setAttribute('aria-label','Cerca in questo elenco · '+NAME[kind].title);
  const sWrap=E('label',undefined,'lv-search');sWrap.append(search);
@@ -76,7 +79,7 @@ function mount(section,kind){
 
  function switchMode(m){const was=p.mode;p.mode=m;save(kind);if(was==='sheet'&&m!=='sheet')sheetView?.leave();applyMode()}
  function applyMode(){setMode(kind,p.mode);bTable.setAttribute('aria-pressed',String(p.mode==='table'));bCards.setAttribute('aria-pressed',String(p.mode==='cards'));bSheet?.setAttribute('aria-pressed',String(p.mode==='sheet'));scroll.hidden=p.mode!=='table';sheet.hidden=p.mode!=='sheet';if(p.mode!=='table'){bulk.hidden=true;if(campaign)campaign.hidden=true;if(mass)mass.hidden=true}
-  for(const n of [sWrap,cols,viewSel,meta,note])n.hidden=p.mode!=='table';if(p.mode!=='table'){divSel.hidden=true;divSel.dataset.key=''}if(p.mode==='table')draw();if(p.mode==='sheet')drawSheet()}
+  for(const n of [sWrap,cols,viewSel,note])n.hidden=p.mode!=='table';still.hidden=p.mode==='table';if(p.mode!=='table'){const n=app().rows(kind).length;meta.textContent=n+(n===1?' elemento':' elementi')}if(p.mode!=='table'){divSel.hidden=true;divSel.dataset.key=''}if(p.mode==='table')draw();if(p.mode==='sheet')drawSheet()}
  function drawSheet(){sheetView.draw(sheet,{open,say:t=>{const s=document.getElementById('status');if(s)s.textContent=t}})}
  viewSel.addEventListener('change',()=>{p.view=viewSel.value;const v=L().VIEWS[kind].find(x=>x.id===p.view);p.sort=v&&v.sort?{...v.sort}:{key:'name',dir:'asc'};save(kind);draw()});
  let t=null;search.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{st[kind].query=search.value;draw()},120)});

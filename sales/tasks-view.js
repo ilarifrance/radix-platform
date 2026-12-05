@@ -19,7 +19,8 @@ const PRI={urgent:['Urgente','alta'],high:['Alta','alta'],normal:['Normale','nor
 const STATUS={todo:'Da svolgere',doing:'In corso',done:'Completata'};
 const initials=t=>String(t||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('');
 const TABS=[['today','Oggi'],['week','Questa settimana'],['due','In scadenza'],['nodate','Senza data'],['done','Completate']];
-const state={tab:'today',kanban:false};
+const state={tab:'today',kanban:false,picked:false};
+const EMPTY={today:'Niente in programma per oggi.',week:'Niente in programma nei prossimi 7 giorni.',due:'Nessuna attività scaduta: sei in regola.',nodate:'Nessuna attività senza data.',done:'Nessuna attività completata.'};
 
 function groups(d){const now=t0(),open=d.tasks.filter(t=>t.status!=='done');
   const inRange=(t,a,b)=>{const x=dd(t.due_at);return x&&+x>=a&&+x<b};
@@ -101,18 +102,23 @@ async function render(){const sec=document.getElementById('tasks');if(!sec||!sec
   // A task just created opens the tab that lists it («Questa settimana» for tomorrow, «Senza data» with no date): nobody has to look for it.
   const ids=new Set(d.tasks.map(t=>t.id));if(known&&!state.kanban){const fresh=d.tasks.filter(t=>!known.has(t.id)&&t.status!=='done');
     if(fresh.length===1&&!g[state.tab].includes(fresh[0])){const k=['today','week','due','nodate'].find(x=>g[x].includes(fresh[0]));if(k)state.tab=k}}known=ids;
+  // Sales Orbis: one list per tab, like a to-do list. With nothing due today the page opens on what is overdue.
+  const P=!!window.RadixCrmProduct?.here?.();
+  if(P&&!state.picked&&state.tab==='today'&&!g.today.length)state.tab=g.due.length?'due':g.week.length?'week':'today';
   busy=true;sec.querySelector(':scope>.tv')?.remove();
   const root=E('div',undefined,'tv');const main=E('div',undefined,'tv-main');
   const tabs=E('div',undefined,'tv-tabs');tabs.setAttribute('role','tablist');
-  for(const [k,label] of TABS){const b=E('button',undefined,k==='due'?'due':'');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(state.tab===k&&!state.kanban));b.append(document.createTextNode(label),E('span',g[k].length,'tv-badge'));b.addEventListener('click',()=>{state.tab=k;state.kanban=false;render()});tabs.append(b)}
+  for(const [k,label] of TABS){const b=E('button',undefined,k==='due'?'due':'');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(state.tab===k&&!state.kanban));b.append(document.createTextNode(label),E('span',g[k].length,'tv-badge'));b.addEventListener('click',()=>{state.tab=k;state.picked=true;state.kanban=false;render()});tabs.append(b)}
   const kb=E('button','Vista kanban','tv-kanban');kb.type='button';kb.setAttribute('aria-pressed',String(state.kanban));kb.addEventListener('click',()=>{state.kanban=!state.kanban;render()});tabs.append(kb);
   main.append(tabs);
-  if(!state.kanban){main.append(kpis(d,g));const two=E('div',undefined,'tv-two');two.append(day(d,g),recall(d));main.append(two);
+  if(!state.kanban){if(!P){main.append(kpis(d,g));const two=E('div',undefined,'tv-two');two.append(day(d,g),recall(d));main.append(two)}
     // Overdue tasks stay on top of «Oggi» and «Questa settimana»; a task is never listed twice on the same screen.
     const late=g.due.filter(t=>+dd(t.due_at)<t0());
     if(['today','week'].includes(state.tab)&&late.length)main.append(table(d,'Scadute',late,{warn:true,empty:''}));
-    const label=TABS.find(x=>x[0]===state.tab)[1];main.append(table(d,state.tab==='done'?'Attività completate':'Attività · '+label.toLowerCase(),g[state.tab],{warn:state.tab==='due',empty:'Nessuna attività in questa vista.'}))}
-  root.append(main,rail(d,g));
+    const label=TABS.find(x=>x[0]===state.tab)[1];main.append(table(d,state.tab==='done'?'Attività completate':'Attività · '+label.toLowerCase(),g[state.tab],{warn:state.tab==='due',empty:P?EMPTY[state.tab]:'Nessuna attività in questa vista.'}));
+    // «Da richiamare» only when there is someone to call back.
+    if(P){const rc=recall(d);if(rc.querySelector('.tv-recall-row'))main.append(rc)}}
+  if(P){root.classList.add('tv-simple');root.append(main)}else root.append(main,rail(d,g));
   const anchor=sec.querySelector(':scope>.row');anchor?anchor.after(root):sec.prepend(root);
   document.documentElement.classList.toggle('tv-on',true);document.documentElement.classList.toggle('tv-kanban',state.kanban);requestAnimationFrame(()=>{busy=false;if(!sec.isConnected)later()})}
 let q=false;const later=()=>{if(busy||q)return;q=true;setTimeout(()=>{q=false;render()},60)};

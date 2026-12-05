@@ -112,3 +112,7 @@ th.lv-cb{padding:0 8px}
 .lv-more>summary:focus-visible{outline:3px solid var(--crm-accent);outline-offset:2px}
 .lv-menu{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%);display:flex;gap:4px;padding:4px;border:1px solid var(--crm-line);border-radius:10px;background:var(--crm-card);box-shadow:var(--crm-shadow)}
 .lv-menu .lv-mini{margin-left:0}
+
+/* Same title in «Schede» and «Foglio chiamate» as in «Tabella», so the header keeps its height. */
+p.lv-still{margin:0;font:600 20px/1.25 var(--crm-font);color:var(--crm-text);padding:3px 0}
+p.lv-still[hidden]{display:none}

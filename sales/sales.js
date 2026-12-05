@@ -154,7 +154,7 @@ async function searchRecords(entity,value){
  finally{if(current(generation))render();lock(false);if(current(generation))document.getElementById('search-'+entity)?.focus();}
 }
 function searchControl(entity){
- const form=el('form');const label=el('label','Cerca per nome · '+names[entity]);const input=el('input');
+ const form=el('form',undefined,'name-search');const label=el('label','Cerca per nome · '+names[entity]);const input=el('input');
  input.id='search-'+entity;input.type='search';input.maxLength=200;input.value=state.search[entity] || '';label.append(input);
  const submit=el('button','Cerca');submit.type='submit';
  form.addEventListener('submit',event=>{event.preventDefault();return searchRecords(entity,input.value);});
@@ -254,11 +254,14 @@ async function loadCustomer(append=false){
 }
 function customerPanel(){
  const panel=el('section',undefined,'panel customer360');panel.id='customer360';panel.tabIndex=-1;
- const heading=el('div',undefined,'row');heading.append(el('h2',(PRODUCT?'Scheda · ':'Customer360 · ')+customer.title),button(PRODUCT?'Chiudi scheda':'Chiudi Customer360',()=>{if(!state.busy){customer=null;render();}}));panel.append(heading);
+ const heading=el('div',undefined,'row');const h2=el('h2',(PRODUCT?'':'Customer360 · ')+customer.title);
+ // Sales Orbis: the record is a page of its own; «‹ Aziende» goes back to the list it was opened from.
+ const back=button(PRODUCT?(names[customer.subject]||'Elenco'):'Chiudi Customer360',()=>{if(!state.busy){customer=null;render();}},PRODUCT?'crm-rec-back':undefined);
+ if(PRODUCT){panel.classList.add('crm-rec-page');back.title='Chiudi scheda';heading.append(back,h2)}else heading.append(h2,back);panel.append(heading);
  if(customer.error)panel.append(el('p',customer.error,'notice'),button(PRODUCT?'Riprova':'Riprova Customer360',()=>loadCustomer(customer.offset>0)));
  // Riepilogo AI and the activity composer for this record (sales/crm-record.js).
- if(customer.rows.length)window.RadixCrmRecord?.mount(panel,{subject:customer.subject,id:customer.id,title:customer.title,rows:customer.rows});
- customer.rows.forEach(item=>{const group=el('div');group.append(el('h3',names[item.entity] || item.entity),card(item.entity,item.record,true));panel.append(group);});
+ const shown=(customer.rows.length&&window.RadixCrmRecord?.mount(panel,{subject:customer.subject,id:customer.id,title:customer.title,rows:customer.rows}))||[];
+ customer.rows.filter(item=>!shown.includes(item.entity)).forEach(item=>{const group=el('div');group.append(el('h3',names[item.entity] || item.entity),card(item.entity,item.record,true));panel.append(group);});
  if(!customer.rows.length && !customer.error)panel.append(el('p','Nessun record restituito.','muted'));
  if(customer.more)panel.append(button(PRODUCT?'Carica altri 100':'Carica altri 100 · Customer360',()=>loadCustomer(true)));
  return panel;

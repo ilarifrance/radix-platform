@@ -26,14 +26,15 @@
 
 /* ---------- Scheda del record (crm-record.js) ---------- */
 /* align-items:start: the Riepilogo AI panel keeps its own height (no empty box beside the composer). */
-.crm-rec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:6px 0 18px;align-items:start}
-.crm-rec>section{background:var(--crx-surface);border:1px solid var(--crx-border);border-radius:14px;box-shadow:var(--crx-shadow);padding:16px 18px;min-width:0;color:var(--crx-text)}
+.crm-rec{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;margin:6px 0 18px;align-items:start}
+.crm-rec-side,.crm-rec-main{display:grid;gap:16px;min-width:0;align-content:start}
+.crm-rec-side>section,.crm-rec-main>section{background:var(--crx-surface);border:1px solid var(--crx-border);border-radius:14px;box-shadow:var(--crx-shadow);padding:16px 18px;min-width:0;color:var(--crx-text)}
 .crm-rec h3{margin:0;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--crx-heading)}
 .crm-rec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
 .crm-rec-head button{min-height:36px;font-size:13px}
 .crm-rec-deal .crm-rec-head{justify-content:flex-start}.crm-rec-deal .crm-rec-head h3{margin-right:auto}
 .crm-rec-head .crm-quote-link{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--crx-border);border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;color:inherit}
-.crm-rec>section>p.muted{font-size:12px;margin:4px 0 8px;color:var(--crx-muted)}
+.crm-rec section>p.muted{font-size:12px;margin:4px 0 8px;color:var(--crx-muted)}
 .crm-rec .crm-rec-ai{border-color:var(--crx-border-accent)}
 .crm-rec-ai h3{color:var(--crx-accent)}
 .crm-rec-out:empty{display:none}
@@ -57,7 +58,7 @@
 .crm-rec-form .actions button{min-height:36px;font-size:13px}
 .crm-rec-form p.muted{font-size:12px;margin:2px 0 0}
 .crm-rec-to{margin:0;font-size:12px;color:var(--crx-heading)}
-@media(max-width:1000px){.crm-rec{grid-template-columns:1fr}}
+@media(max-width:1000px){.crm-rec{grid-template-columns:minmax(0,1fr)}}
 /* «Slot liberi» under the date of Chiamata / Evento / Attività (crm-calendars.js): two even columns on a phone. */
 .crm-rec-form .crm-rec-slots{margin:2px 0 4px}
 @media (max-width:560px){.crm-rec-form .crm-rec-slots .cs-slots-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.crm-rec-form .crm-rec-slots .cs-slots-list button{padding:0 6px;font-size:12px}.crm-rec-form .crm-rec-slots .cs-slots-wait{grid-column:1/-1}}
@@ -94,7 +95,7 @@
 .crm-rec-call:hover,.crm-rec-call:focus-visible{border-color:currentColor}
 
 /* ---------- Percorso commerciale (crm-journey.js) ---------- */
-.crm-rec>.crm-journey{grid-column:1/-1}
+
 .crm-journey .cj-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .crm-journey .cj-badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--crx-border);color:var(--crx-muted)}
 .crm-journey .cj-badge-ready{color:var(--crm-ok,#0f7a4a);border-color:var(--crm-ok,#7fd1a8);background:var(--crm-ok-soft,transparent)}
@@ -120,3 +121,52 @@
 .crm-journey .cj-done{flex:0 0 auto;font-size:12px;padding:4px 10px}
 
 .crm-rec-meet{background:none;cursor:pointer;font:inherit;font-weight:600;font-size:.9em;margin-right:8px}
+
+/* ---------- Scheda a due colonne: chi è (sinistra), cosa fare e cosa è successo (destra) ---------- */
+.crm-rec-sub{margin:-4px 0 10px;font-size:14px;color:var(--crx-muted)}
+.crm-rec-count{margin-left:auto;font-size:12px;font-weight:600;min-width:22px;text-align:center;padding:2px 8px;border-radius:999px;background:var(--crx-surface-2);border:1px solid var(--crx-border-soft);color:var(--crx-muted)}
+.crm-rec-empty{margin:6px 0 0;font-size:13px;color:var(--crx-muted)}
+.crm-rec-side .crm-rec-det-cols{display:grid;gap:14px}
+.crm-rec-side .crm-rec-det-group h4{margin:8px 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--crx-faint)}
+.crm-rec-side .crm-rec-det-group:only-child h4{display:none}
+.crm-rec-side dl{display:grid;grid-template-columns:minmax(90px,38%) minmax(0,1fr);gap:8px 12px;margin:0;font-size:14px}
+.crm-rec-side dt{color:var(--crx-muted);font-size:13px}
+.crm-rec-side dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.crm-rec-side dd a,.crm-rec .crm-rec-link{color:var(--crx-link)}
+.crm-rec .crm-rec-link,.crm-rec .crm-rec-add{background:none;border:0;padding:0;min-height:0;font:inherit;cursor:pointer;text-align:left}
+.crm-rec .crm-rec-add{color:var(--crx-faint);font-size:13px}
+.crm-rec .crm-rec-add:hover,.crm-rec .crm-rec-add:focus-visible{color:var(--crx-link);text-decoration:underline}
+.crm-rec-none{color:var(--crx-faint)}
+.crm-rec .crm-rec-row{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:8px 6px;min-height:0;background:none;border:0;border-top:1px solid var(--crx-border-soft);border-radius:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.crm-rec .crm-rec-head+.crm-rec-row{border-top:0}
+.crm-rec .crm-rec-row:hover,.crm-rec .crm-rec-row:focus-visible{background:var(--crx-surface-2)}
+.crm-rec-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--crx-surface-2);border:1px solid var(--crx-border-accent);color:var(--crx-accent)}
+.crm-rec-row-text{display:grid;min-width:0;flex:1}
+.crm-rec-row-text b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-rec-row-text small{font-size:12px;color:var(--crx-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-rec-row-side{flex:none;font-size:13px;font-weight:600}
+.crm-rec .crm-rec-ai{border-color:var(--crx-border)}
+.crm-rec-ai .crm-rec-head{margin:0}
+.crm-rec .crm-rec-generate{min-height:32px;padding:4px 12px;font-size:13px}
+.crm-rec-list{list-style:none;margin:6px 0 0;padding:0;display:grid}
+.crm-rec-list>li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--crx-border-soft)}
+.crm-rec-list>li:first-child{border-top:0}
+.crm-rec-item{min-width:0;flex:1;display:grid;gap:2px}
+.crm-rec-item b{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.crm-rec-item small{font-size:12px;color:var(--crx-muted)}
+.crm-rec-late{color:var(--crm-err,#b42318);font-weight:600}
+.crm-rec .crm-rec-check{flex:none;width:22px;height:22px;min-height:0;margin-top:1px;padding:0;border-radius:50%;border:1.5px solid var(--crx-mark);background:none;cursor:pointer}
+.crm-rec .crm-rec-check:hover,.crm-rec .crm-rec-check:focus-visible{border-color:var(--crx-accent-strong);background:var(--crx-surface-2)}
+.crm-rec-ico{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:var(--crx-surface-2);border:1px solid var(--crx-border-soft);color:var(--crx-accent)}
+.crm-rec-top{margin:0;display:grid;gap:2px}
+.crm-rec-body{margin:4px 0 0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+/* Sales Orbis: the record is the page. The list it was opened from comes back with «‹ Aziende». */
+#content:has(>.crm-rec-page)>:not(.crm-rec-page){display:none!important}
+.crm-rec-page>.row{justify-content:flex-start;align-items:center;gap:14px}
+.crm-rec-page>.row h2{margin:0}
+.crm-rec-page .crm-rec-back{min-height:36px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.crm-rec-page.panel.customer360{background:none;border:0;box-shadow:none;padding:0;outline:0}
+/* The contact's «Percorso commerciale» keeps its summary; its two lists are «Prossime attività» and «Storia» of the page. */
+.crm-rec-main .crm-journey .cj-cols{display:none}
+.crm-rec-main .crm-journey .cj-opps{margin-bottom:0}
+.crm-rec-page .crm-rec-back::before{content:"‹";margin-right:6px}

@@ -376,3 +376,16 @@ html[data-product].tv-on #tasks .tv-kpis{display:none}
 .tv-table td .tv-check.sm{width:18px;height:18px;min-height:0;padding:0;border-radius:50%;margin-right:10px;vertical-align:-3px;cursor:pointer}
 .tv-table td .tv-check.sm.late{border-color:var(--crm-err)}
 .tv-pri.norm{color:var(--crm-muted)}
+
+/* Sales Orbis · Attività as one list per tab, Contatti with two buttons in sight. */
+.tv.tv-simple{grid-template-columns:minmax(0,1fr)}
+.tv-simple .tv-tabs{flex-wrap:nowrap;align-items:center}
+.tv-simple .tv-tabs .tv-kanban{margin-left:auto;border-left:0;font-size:13px;white-space:nowrap}
+.cx-more{position:relative}
+.cx-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid var(--crm-line);border-radius:8px;font-size:13px;font-weight:600;color:var(--crm-muted);background:var(--crm-card)}
+.cx-more>summary::-webkit-details-marker{display:none}
+.cx-more>summary::after{content:"▾";margin-left:6px;font-size:11px}
+.cx-more-list{position:absolute;z-index:5;top:calc(100% + 6px);left:0;display:grid;gap:6px;min-width:220px;padding:8px;background:var(--crm-card);border:1px solid var(--crm-line);border-radius:10px;box-shadow:var(--crm-shadow)}
+.cx-more-list button{width:100%;text-align:left}
+/* The list has its own search box and the top bar searches the whole CRM: the «Cerca per nome» form is not shown. */
+html.crm-solo #companies>form.name-search,html.crm-solo #contacts>form.name-search{display:none}
