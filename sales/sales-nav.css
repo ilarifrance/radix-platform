@@ -90,3 +90,19 @@ aside:has(+script[src="/sales/sales-nav.js"]):not(.sx-side){visibility:hidden;an
 /* Sales Orbis: a feature the plan does not include stays in the menu, marked «Non attivo». */
 a.sx-link.sx-off{opacity:.62}
 a.sx-link .sx-badge{margin-left:auto;padding:1px 7px;border-radius:999px;border:1px solid currentColor;font-size:10.5px;font-weight:600;line-height:1.5;white-space:nowrap;opacity:.85}
+
+/* Phone: the top bar fits the screen (the workspace name shrinks, search and «Aggiorna» keep a usable width) and the
+   group «Altro» of the menu lies on the same row as the other links instead of opening as a column. */
+@media (max-width:900px){
+  body:has(>div.layout>nav#navigation)>header>.tb-search{flex:1 1 44px;min-width:44px}
+  body:has(>div.layout>nav#navigation)>header>div:has(>select){flex:1 1 90px;min-width:0}
+  body:has(>div.layout>nav#navigation)>header select{width:100%;max-width:none;min-width:0;text-overflow:ellipsis}
+  body:has(>div.layout>nav#navigation)>header>#refresh,body:has(>div.layout>nav#navigation)>header>.rx-lang,body:has(>div.layout>nav#navigation)>header>.tb-add{flex:none}
+  /* While the search is in use it takes the row: the workspace, the language and «Aggiorna» come back when it is left. */
+  body:has(>div.layout>nav#navigation)>header:has(.tb-search:focus-within)>.tb-search{flex:1 1 100%;max-width:none}
+  body:has(>div.layout>nav#navigation)>header:has(.tb-search:focus-within)>:is(div:has(>select),.rx-lang,#refresh){display:none}
+  .sx-fold.sx-more{flex-direction:row;align-items:center;gap:4px}
+  .sx-fold.sx-more>.sx-label{flex:none;min-height:36px;padding:0 8px;gap:6px}
+  .sx-fold.sx-more::details-content{display:flex;flex-direction:row;gap:4px}
+  .sx-fold.sx-more:not([open])::details-content{display:none}
+}
