@@ -16,10 +16,14 @@ const DEFAULTS=Object.freeze({currency:'EUR'});
 const KEYS=['currency','second_currency','exchange_rate','onboarding'];
 // The answers of the first access (sales/crm-welcome.js, migration sales 027): what the owner does, how many they are,
 // where they start. Asked once per workspace: «Salta» is an answer too.
-const ONBOARDING=Object.freeze({role:['owner','sales_lead','sales','marketing','support','other'],team:['1','2-5','6-20','21+'],start:['import','pipeline','examples']});
+const ONBOARDING=Object.freeze({role:['owner','sales_lead','sales','marketing','support','other'],team:['1','2-5','6-20','21+'],start:['import','pipeline','examples'],
+ crm:['no','sheets','yes'],sector:['consulting','it','manufacturing','trade','real_estate','finance','construction','services','education','food','health','other']});
+// What the owner wants from the CRM: any of these, each once.
+const GOALS=Object.freeze(['pipeline','contacts','tasks','team','email','leads','reports']);
 function onboarding(v){
- if(!object(v)||Object.keys(v).some(k=>!['role','team','start','skipped'].includes(k)))fail(400,'Risposte non valide.');
- const out={};for(const k of ['role','team','start'])if(v[k]!==undefined&&v[k]!==null){if(!ONBOARDING[k].includes(v[k]))fail(400,'Risposte non valide.');out[k]=v[k]}
+ if(!object(v)||Object.keys(v).some(k=>!['role','team','start','crm','sector','goals','skipped'].includes(k)))fail(400,'Risposte non valide.');
+ const out={};for(const k of ['role','team','start','crm','sector'])if(v[k]!==undefined&&v[k]!==null){if(!ONBOARDING[k].includes(v[k]))fail(400,'Risposte non valide.');out[k]=v[k]}
+ if(v.goals!==undefined&&v.goals!==null){if(!Array.isArray(v.goals)||v.goals.length>GOALS.length||v.goals.some(g=>!GOALS.includes(g))||new Set(v.goals).size!==v.goals.length)fail(400,'Risposte non valide.');if(v.goals.length)out.goals=[...v.goals]}
  if(v.skipped===true)out.skipped=true;else if(v.skipped!==undefined&&v.skipped!==false)fail(400,'Risposte non valide.');
  return out;
 }

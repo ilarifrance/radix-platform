@@ -73,7 +73,8 @@ test('first-access questions: answers validated and saved once, asked only while
  const ws='11111111-1111-4111-8111-111111111111',cmd=data=>W.command({workspace:ws,entity:'workspace_settings',action:'update',data});
  assert.deepEqual(cmd({onboarding:{role:'sales',team:'2-5',start:'pipeline'}}).data,{onboarding:{role:'sales',team:'2-5',start:'pipeline'}});
  assert.deepEqual(cmd({onboarding:{skipped:true}}).data,{onboarding:{skipped:true}});
- for(const o of [{role:'ceo'},{team:'3'},{start:'x'},{note:'x'},'x',{skipped:'yes'}])assert.throws(()=>cmd({onboarding:o}),e=>e.status===400);
+ assert.deepEqual(cmd({onboarding:{crm:'sheets',sector:'it',goals:['pipeline','team'],start:'examples'}}).data,{onboarding:{crm:'sheets',sector:'it',goals:['pipeline','team'],start:'examples'}});
+ for(const o of [{role:'ceo'},{team:'3'},{start:'x'},{note:'x'},'x',{skipped:'yes'},{crm:'maybe'},{sector:'x'},{goals:'pipeline'},{goals:['x']},{goals:['team','team']}])assert.throws(()=>cmd({onboarding:o}),e=>e.status===400);
  let saved=null;const sql=async(q,p)=>{if(/^UPDATE sales_workspaces SET onboarding/.test(q)){saved=JSON.parse(p[1]);return []}if(/^SELECT onboarding/.test(q))return [{onboarding:saved}];return [{currency:'EUR'}]};
  assert.equal((await W.handle({workspace:ws},{sql,role:'owner',method:'GET'})).settings.welcome,true);
  await assert.rejects(W.handle({workspace:ws,data:{onboarding:{skipped:true}}},{sql,role:'member',method:'POST'}),e=>e.status===403);
@@ -87,4 +88,7 @@ test('first-access questions: answers validated and saved once, asked only while
  assert.match(h,/sales\/crm-welcome\.js" defer/);assert.match(h,/sales\/crm-welcome\.css/);
  assert.match(w,/a\.role\(\) !== 'owner'/);assert.match(w,/settings\.welcome !== true/);assert.doesNotMatch(w,/localStorage|sessionStorage|innerHTML/);
  assert.match(fs.readFileSync('sales/sales.js','utf8'),/RadixCrmWelcome\?\.offer/);
+ // The tour after the questions: on the CRM page and on the pipeline, read only, nothing stored.
+ const t=fs.readFileSync('sales/crm-tour.js','utf8');assert.match(h,/sales\/crm-tour\.js" defer/);assert.match(fs.readFileSync('sales-pipeline-premium.html','utf8'),/\/sales\/crm-tour\.js/);
+ assert.match(w,/sales-pipeline-premium\.html\?tour=1/);assert.doesNotMatch(t,/localStorage|sessionStorage|innerHTML|fetch\(/);
 });
