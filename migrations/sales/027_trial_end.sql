@@ -3,4 +3,6 @@
 -- Apply after 001-026, first on Neon radix-preview; production only with the owner's OK. Idempotent.
 BEGIN;
 ALTER TABLE sales_workspaces ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz;
+-- The answers of the first access (role, team size, where to start; api/_sales_workspace_settings.js). NULL = never asked.
+ALTER TABLE sales_workspaces ADD COLUMN IF NOT EXISTS onboarding jsonb;
 COMMIT;

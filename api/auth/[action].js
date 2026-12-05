@@ -1,11 +1,12 @@
 'use strict';
 // One Vercel function for /api/auth/login, /api/auth/logout, /api/auth/me, /api/auth/password and the «password
-// dimenticata» pair /api/auth/forgot + /api/auth/reset. Dynamic route: api/auth/[action].js. Existing public URLs are unchanged.
+// dimenticata» pair /api/auth/forgot + /api/auth/reset, and /api/auth/signup (Sales Orbis, closed by default). Dynamic route: api/auth/[action].js. Existing public URLs are unchanged.
 // Limits on failed sign-ins and the reset link: api/_auth_guard.js.
 const { sql } = require('../_db');
 const { hashPassword, verifyPassword, signSessionToken, buildSessionCookie, buildClearCookie, getSessionUser } = require('../_auth');
 const guard = require('../_auth_guard');
 const { isProductRequest } = require('../_product');
+const signups = require('../_sales_signup');
 
 const TOO_MANY = 'Troppi tentativi di accesso: riprova tra 15 minuti.';
 const FAILED = 'Accesso non riuscito: riprova tra poco.';
@@ -156,7 +157,26 @@ async function password(req, res) {
   return res.status(200).json({ ok: true });
 }
 
-const ACTIONS = { login, logout, me, password, forgot, reset };
+// Sales Orbis «Crea un account» (api/_sales_signup.js): GET says whether registration is open (the sign-in page shows
+// the link only then), POST creates account and workspace. Closed unless SALES_SIGNUP_OPEN=1; never on RADIX.
+async function signup(req, res, { env = process.env, createTransport, client } = {}) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!isProductRequest(req, env)) return res.status(404).json({ error: 'Endpoint non trovato' });
+  if (req.method === 'GET') return res.status(200).json({ open: signups.open(env) });
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Usa GET o POST' });
+  try {
+    const lang = String((req.headers || {})['x-radix-lang'] || '') === 'en' ? 'en' : 'it';
+    // Checked before the database is touched: a closed registration answers 403 without any query.
+    if (!signups.open(env)) return res.status(403).json({ error: 'La registrazione non è aperta: scrivi a sales@salesorbis.com per avere un account.' });
+    return res.status(200).json(await signups.create({ client: client || sql(), env, createTransport, body: bodyOf(req), ip: guard.ipOf(req), lang, product: 'Sales Orbis' }));
+  } catch (err) {
+    if (err && err.status) return res.status(err.status).json({ error: err.message });
+    console.error('auth/signup', err && err.code, err && err.message);
+    return res.status(500).json({ error: 'Account non creato: riprova tra poco.' });
+  }
+}
+
+const ACTIONS = { login, logout, me, password, forgot, reset, signup };
 module.exports = async function authRoute(req, res) {
   const action = req.query && req.query.action;
   if (typeof action !== 'string' || !Object.hasOwn(ACTIONS, action)) {
@@ -168,3 +188,4 @@ module.exports.passwordProblem = passwordProblem;
 module.exports.newPasswordProblem = newPasswordProblem;
 module.exports.forgot = forgot;
 module.exports.reset = reset;
+module.exports.signup = signup;

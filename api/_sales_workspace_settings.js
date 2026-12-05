@@ -12,7 +12,16 @@ const fail=(status,message)=>{throw new SettingsError(status,message)};
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const DEFAULTS=Object.freeze({currency:'EUR'});
-const KEYS=['currency','second_currency','exchange_rate'];
+const KEYS=['currency','second_currency','exchange_rate','onboarding'];
+// The answers of the first access (sales/crm-welcome.js, migration sales 027): what the owner does, how many they are,
+// where they start. Asked once per workspace: «Salta» is an answer too.
+const ONBOARDING=Object.freeze({role:['owner','sales_lead','sales','marketing','support','other'],team:['1','2-5','6-20','21+'],start:['import','pipeline','examples']});
+function onboarding(v){
+ if(!object(v)||Object.keys(v).some(k=>!['role','team','start','skipped'].includes(k)))fail(400,'Risposte non valide.');
+ const out={};for(const k of ['role','team','start'])if(v[k]!==undefined&&v[k]!==null){if(!ONBOARDING[k].includes(v[k]))fail(400,'Risposte non valide.');out[k]=v[k]}
+ if(v.skipped===true)out.skipped=true;else if(v.skipped!==undefined&&v.skipped!==false)fail(400,'Risposte non valide.');
+ return out;
+}
 function query(q){
  if(!object(q)&&typeof q!=='object')fail(400,'Parametri impostazioni non validi.');
  if(Object.keys(q).some(k=>!['entity','workspace','offset'].includes(k))||(q.offset!==undefined&&q.offset!=='0')||!uuid(q.workspace))fail(400,'Parametri impostazioni non validi.');
@@ -26,6 +35,7 @@ function command(body){
  // Second currency: a known code, or null / '' for none. Rate: a number above zero, at most six decimals are kept.
  if(keys.includes('second_currency')){const v=body.data.second_currency;if(v===null||v==='')data.second_currency=null;else{const c=code(v);if(!I18N.CODES.includes(c))fail(400,'Seconda valuta non disponibile.');data.second_currency=c}}
  if(keys.includes('exchange_rate')){const v=body.data.exchange_rate;if(v===null||v==='')data.exchange_rate=null;else{if(typeof v!=='number'||!Number.isFinite(v)||v<=0||v>1000000)fail(400,'Cambio non valido: un numero maggiore di zero, ad esempio 1,15.');data.exchange_rate=Math.round(v*1e6)/1e6;if(!data.exchange_rate)fail(400,'Cambio non valido: un numero maggiore di zero, ad esempio 1,15.')}}
+ if(keys.includes('onboarding'))data.onboarding=onboarding(body.data.onboarding);
  if(data.currency&&data.second_currency&&data.currency===data.second_currency)fail(400,'La seconda valuta deve essere diversa da quella del workspace.');
  return {workspace:body.workspace,entity:ENTITY,action:'update',data};
 }
@@ -42,7 +52,11 @@ async function read(sql,workspace,user){
  const plan=await plans.planOf(sql,workspace);
  // trial: null, or {ends, daysLeft, expired} for a workspace on «prova» with an end date (migration sales 027).
  const trial=await plans.trialOf(sql,workspace,plan);
- return {...out,plan,...(trial?{trial}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
+ // welcome: the questions of the first access were never answered (migration 027; before it nobody is asked).
+ let welcome=false;
+ try{const r=await sql('SELECT onboarding FROM sales_workspaces WHERE id=$1',[workspace]);welcome=!!(r[0]&&Object.hasOwn(r[0],'onboarding')&&r[0].onboarding===null)}
+ catch(e){if(!e||e.code!=='42703')throw e}
+ return {...out,plan,...(trial?{trial}:{}),...(welcome?{welcome:true}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
 }
 async function handle(c,{sql,role,method,user}){
  // rows: the shape every /api/sales read has (the pages check it); settings: the same object by name.
@@ -63,6 +77,10 @@ async function handle(c,{sql,role,method,user}){
   }catch(e){if(e&&e.code==='42703')fail(503,'Il cambio tra due valute non è ancora attivo in questo archivio: serve la migrazione sales 025 (da approvare).');
    if(e&&e.code==='23514')fail(400,'La seconda valuta deve essere diversa da quella del workspace.');throw e}
  }
+ if(d.onboarding!==undefined){
+  try{await sql('UPDATE sales_workspaces SET onboarding=$2::jsonb WHERE id=$1',[c.workspace,JSON.stringify({...d.onboarding,at:new Date().toISOString()})])}
+  catch(e){if(e&&e.code==='42703')fail(503,'Le domande iniziali non sono ancora attive in questo archivio: serve la migrazione sales 027 (da approvare).');throw e}
+ }
  return answer(await read(sql,c.workspace,user));
 }
-module.exports={ENTITY,DEFAULTS,query,command,read,handle};
+module.exports={ENTITY,DEFAULTS,ONBOARDING,query,command,read,handle};

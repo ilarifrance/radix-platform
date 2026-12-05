@@ -87,6 +87,8 @@ async function syncCurrency(){
  try{const d=await api('workspace_settings');const code=d&&d.settings&&d.settings.currency;
   // Sales Orbis plan (api/_sales_plan.js), for the menu of every Sales page (sales/sales-nav.js).
   trialNotice(d&&d.settings&&d.settings.trial);
+  // First access of the owner on Sales Orbis: three short questions, once per workspace (sales/crm-welcome.js).
+  window.RadixCrmWelcome?.offer(d&&d.settings);
   const plan=d&&d.settings&&d.settings.plan;if(plan){try{localStorage.setItem('rx-ws-plan',plan)}catch{}window.dispatchEvent(new CustomEvent('rx-ws-plan',{detail:plan}))}
   if(!code)return;
   let before=null;try{before=localStorage.getItem(I.WS_KEY)}catch{}

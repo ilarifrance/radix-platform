@@ -20,3 +20,7 @@
 .solo-alt{justify-self:center;min-height:40px;padding:6px 10px;border:0;background:transparent;color:var(--crm-accent,#0b7a63);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .solo-alt:focus-visible{outline:3px solid var(--crm-accent,#0b7a63);outline-offset:2px;border-radius:6px}
 .solo-ok{margin:0;padding:10px 12px;border-left:3px solid var(--crm-accent,#0b7a63);background:#e8f5f1;color:#0b4d3f;font-size:14px}
+/* «Crea il tuo account»: the acceptance of the terms, one line with a checkbox. */
+.solo-card label.solo-terms{display:block;font-weight:400;font-size:13px;line-height:1.45}
+.solo-terms input{width:auto;min-height:0;margin:0 8px 0 0;vertical-align:-2px}
+.solo-terms a{color:var(--crm-accent,#0b7a63)}
