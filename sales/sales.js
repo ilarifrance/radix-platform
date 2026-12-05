@@ -73,10 +73,20 @@ async function reload(){
 }
 // The workspace currency (Impostazioni › CRM › Valuta): remembered for this browser's pages (lib/radix-i18n.js); a change
 // reloads once so every amount is shown with it. Best effort: without the setting the pages keep what they had.
+// The trial is about to end, or has ended (api/_sales_plan.js trialState): one line above the page, with the way out.
+function trialNotice(t){
+ const old=document.getElementById('crm-trial');if(old)old.remove();
+ if(!t||!t.ends||!(t.expired||t.daysLeft<=5))return;
+ const box=el('aside',undefined,'panel crm-trial');box.id='crm-trial';box.setAttribute('role','status');
+ box.append(el('strong',t.expired?'La prova è finita.':t.daysLeft===1?'Ultimo giorno di prova.':'La prova finisce tra '+t.daysLeft+' giorni.'),' ');
+ const a=el('a','Scegli un piano');a.href='/impostazioni.html?area=sales#piano';box.append(a);
+ const c=$('content');if(c&&c.parentNode)c.parentNode.insertBefore(box,c);
+}
 async function syncCurrency(){
  const I=window.RadixI18n;if(!I||!I.saveWsCurrency||!state.workspace)return;
  try{const d=await api('workspace_settings');const code=d&&d.settings&&d.settings.currency;
   // Sales Orbis plan (api/_sales_plan.js), for the menu of every Sales page (sales/sales-nav.js).
+  trialNotice(d&&d.settings&&d.settings.trial);
   const plan=d&&d.settings&&d.settings.plan;if(plan){try{localStorage.setItem('rx-ws-plan',plan)}catch{}window.dispatchEvent(new CustomEvent('rx-ws-plan',{detail:plan}))}
   if(!code)return;
   let before=null;try{before=localStorage.getItem(I.WS_KEY)}catch{}

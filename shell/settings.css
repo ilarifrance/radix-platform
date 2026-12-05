@@ -114,3 +114,4 @@ body.st-sales{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:
 .st-label{display:block;max-width:380px;font-size:14px;font-weight:600;color:var(--crm-ink,inherit)}
 .st-label select,.st-label input:not([type=checkbox]):not([type=radio]){display:block;width:100%;margin-top:6px;font-weight:400}
 .st-note:empty{display:none}
+.st-warn{color:var(--crm-err)}

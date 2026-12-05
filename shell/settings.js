@@ -182,7 +182,6 @@ const R={
   // «Regole delle automazioni» (sales/crm-rules.js, settings mode): on/off, new, edit, delete. The editor lists the
   // pipeline stages, the members and the lead sources, so those rows are read here first (the CRM records are not).
   // «Valuta» (api/_sales_workspace_settings.js, migration sales 021): the currency the whole workspace works in.
-  if(PRODUCT)out.append(await planCard());
   const Ru=root.RadixCrmRules;
   const auto=card('Automazioni',Ru&&Ru.settingsPanel?undefined:'Le regole che propongono attività e bozze email nel CRM (trattative ferme, ticket urgenti, preventivi accettati…). Cosa propongono oggi e «Applica» sono in Attività › Automazioni.',Ru&&Ru.settingsPanel?'st-mount':undefined);
   const aa=E('div',undefined,'st-actions');aa.append(A('Apri Attività › Automazioni','/radix-sales.html#tasks','st-btn'));
@@ -201,6 +200,11 @@ const R={
   const defs=await X.load(true);list.replaceChildren();
   for(const [entity,label] of [['companies','Aziende'],['contacts','Contatti']]){const f=X.of(defs,entity),box=E('div',undefined,'st-field-group');box.append(E('strong',label));
    if(!f.length)box.append(E('span','Nessun campo aggiunto.','st-sub'));else{const ul=E('ul');for(const x of f)ul.append(E('li',x.label));box.append(ul)}list.append(box)}
+ },
+ // «Piano e pagamento» (product only): the plan, the trial and this month's limits.
+ async piano(out){
+  await workspaces();if(needWorkspace(out))return;
+  out.append(await planCard());
  },
  // «Valuta» (Francesco, 5/12): its own entry, so it is found at once (the English clients work in pounds).
  async valuta(out){
@@ -274,6 +278,12 @@ async function planCard(){
  let s={};try{const d=await api('workspace_settings');s=d.settings||{}}catch(e){c.append(E('p',e.message,'st-err'));return c}
  const plan=PLAN_TEXT[s.plan]?s.plan:'prova',t=PLAN_TEXT[plan];rememberPlan(plan);
  c.append(E('p','Piano: '+t[0],'st-strong'),E('p',t[1],'st-note'));
+ // The trial (migration sales 027): days left, the last day in full, and what happens next.
+ const tr=s.trial;
+ if(tr&&tr.ends){const day=new Date(tr.ends).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Rome'});
+  const p=E('p',tr.expired?'La prova è finita il '+day+'.':tr.daysLeft===1?'Ultimo giorno di prova: finisce il '+day+'.':'La prova finisce il '+day+': restano '+tr.daysLeft+' giorni.','st-strong');
+  if(tr.expired||tr.daysLeft<=5)p.classList.add('st-warn');c.append(p)}
+ if(plan==='prova'){const how=E('p','Per continuare dopo la prova scegli un piano: Completo, Avanzato o Extreme. Scrivi a ','st-note');const m=A('sales@salesorbis.com','mailto:sales@salesorbis.com');m.setAttribute('data-i18n-skip','');how.append(m,' e lo attiviamo noi; i tuoi dati restano dove sono.');c.append(how)}
  const lim=s.limits||{},use=s.usage||{},rows=PLAN_METER.filter(([k])=>lim[k]>0);
  if(rows.length){
   c.append(E('p','I tuoi limiti di questo mese','st-strong'));

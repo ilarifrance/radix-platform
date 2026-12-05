@@ -389,3 +389,6 @@ html[data-product].tv-on #tasks .tv-kpis{display:none}
 .cx-more-list button{width:100%;text-align:left}
 /* The list has its own search box and the top bar searches the whole CRM: the «Cerca per nome» form is not shown. */
 html.crm-solo #companies>form.name-search,html.crm-solo #contacts>form.name-search{display:none}
+/* Trial about to end (sales.js trialNotice): one line above the page. */
+html.crm-solo aside.crm-trial{margin:0 0 12px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-color:var(--crm-err);font-size:14px}
+html.crm-solo aside.crm-trial a{font-weight:600}

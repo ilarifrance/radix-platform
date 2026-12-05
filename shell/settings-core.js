@@ -11,19 +11,22 @@ const SECTIONS=Object.freeze([
  {id:'collegamenti',label:'Collegamenti',hint:'Servizi esterni e estensione Chrome'},
  {id:'crm',label:'CRM',hint:'Automazioni, SLA e campi aggiunti',crm:true},
  {id:'valuta',label:'Valuta',hint:'Valuta del workspace, seconda valuta e cambio',crm:true},
+ {id:'piano',label:'Piano e pagamento',hint:'Il piano del workspace, la prova e i limiti del mese',crm:true,product:true},
  {id:'dati',label:'Dati del CRM',hint:'Membri, processi e fasi, ed elenchi completi di opportunità, lead e interazioni'},
  {id:'crediti',label:'Crediti e fatturazione',hint:'In arrivo'}
 ]);
 const IDS=SECTIONS.map(s=>s.id);
 // Old names and anchors that point to the same section.
-const ALIAS={currency:'valuta',valute:'valuta',cambio:'valuta',sterline:'valuta',dati_crm:'dati',processi:'dati',fasi:'dati',profile:'profilo',password:'profilo',lingua:'profilo',members:'membri',workspace:'membri',visibilita:'membri',mailboxes:'caselle',calendars:'calendari',calendario:'calendari',calendar:'calendari',integrazioni:'collegamenti',integrations:'collegamenti',estensione:'collegamenti',automazioni:'crm',sla:'crm',campi:'crm',billing:'crediti',fatturazione:'crediti'};
+const ALIAS={plan:'piano',prova:'piano',trial:'piano',pagamento:'piano',currency:'valuta',valute:'valuta',cambio:'valuta',sterline:'valuta',dati_crm:'dati',processi:'dati',fasi:'dati',profile:'profilo',password:'profilo',lingua:'profilo',members:'membri',workspace:'membri',visibilita:'membri',mailboxes:'caselle',calendars:'calendari',calendario:'calendari',calendar:'calendari',integrazioni:'collegamenti',integrations:'collegamenti',estensione:'collegamenti',automazioni:'crm',sla:'crm',campi:'crm',billing:'crediti',fatturazione:'crediti'};
 // '#caselle', 'caselle', '#members' → a section id; anything else → 'profilo'.
 // «Sales Orbis» (sales/crm-product.js): no RADIX services or RADIX billing in the product's settings.
 const PRODUCT_HIDDEN=Object.freeze(['collegamenti','crediti']);
-function sectionsFor(product){return product?SECTIONS.filter(s=>!PRODUCT_HIDDEN.includes(s.id)):SECTIONS}
+// «Piano e pagamento» exists only on the product: RADIX has no plans.
+function sectionsFor(product){return product?SECTIONS.filter(s=>!PRODUCT_HIDDEN.includes(s.id)):SECTIONS.filter(s=>!s.product)}
 function sectionFromHash(hash,product){
  const h=String(hash||'').replace(/^#/,'').split(/[?&/]/)[0].trim().toLowerCase();
  const id=IDS.includes(h)?h:ALIAS[h]||'profilo';
+ if(!product&&SECTIONS.find(x=>x.id===id)?.product)return 'crm';
  return product&&PRODUCT_HIDDEN.includes(id)?'profilo':id;
 }
 const PASSWORD_MIN=8,PASSWORD_MAX=200;

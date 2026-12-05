@@ -46,6 +46,22 @@ async function planOf(sql, workspace) {
     return r[0] && PLANS.includes(r[0].plan) ? r[0].plan : DEFAULT;
   } catch (e) { if (e && e.code === '42703') return NO_COLUMN; throw e; }
 }
+// The trial (migration sales 027): only the plan «prova» with an end date has one. → null, or {ends, daysLeft, expired};
+// daysLeft counts the days still usable (0 on the last day and after the end).
+const TRIAL_WARN_DAYS = 5;
+function trialState(plan, endsAt, now) {
+  if (plan !== 'prova' || !endsAt) return null;
+  const end = new Date(endsAt).getTime(), t = now === undefined ? Date.now() : Number(now);
+  if (!Number.isFinite(end)) return null;
+  const left = end - t;
+  return { ends: new Date(end).toISOString(), daysLeft: left > 0 ? Math.ceil(left / 864e5) : 0, expired: left <= 0 };
+}
+async function trialOf(sql, workspace, plan, now) {
+  try {
+    const r = await sql('SELECT trial_ends_at FROM sales_workspaces WHERE id=$1', [workspace]);
+    return trialState(plan, r[0] && r[0].trial_ends_at, now);
+  } catch (e) { if (e && e.code === '42703') return null; throw e; }
+}
 // null when the request may go on, else the [status, message] to answer.
 async function gate(entity, workspace, { sql, product }) {
   if (!product || !LEAD_ENTITIES.includes(entity) || !workspace) return null;
@@ -109,5 +125,5 @@ async function aiWorkspace(sql, user, wanted) {
   }
   return best;
 }
-module.exports = { PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
+module.exports = { TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
   has, limits, planOf, gate, take, give, usage, meter, aiWorkspace };

@@ -66,7 +66,7 @@ test('pages: the menu drops Lead Intelligence without it, the Copilota button go
   assert.match(read('sales/crm-copilot.css'), /html\[data-product\]\[data-plan="completo"\] \.cc-fab\{opacity:\.6\}/);
   assert.match(read('sales/sales.js'), /localStorage\.setItem\('rx-ws-plan',plan\)/);
   const st = read('shell/settings.js');
-  assert.match(st, /if\(PRODUCT\)out\.append\(await planCard\(\)\)/);
+  assert.match(st, /async piano\(out\)\{[\s\S]{0,120}out\.append\(await planCard\(\)\)/, 'the plan has its own entry, «Piano e pagamento»');
   assert.match(st, /Richieste al Copilota: \{0\} su \{1\}/);
   const en = require('../lib/radix-i18n-en.js');
   const dict = en.DICT || en.default || en;
@@ -139,4 +139,22 @@ test('on a real (in-memory) Postgres: plans close Lead Intelligence on the produ
     if (prev !== undefined) process.env.RADIX_PRODUCT = prev;
     await db.close();
   }
+});
+
+test('trial (migration sales 027): only «prova» with an end date, days left, expired', () => {
+  const P = require('../api/_sales_plan.js'), now = Date.parse('2026-12-05T12:00:00Z');
+  assert.equal(P.trialState('prova', null, now), null);
+  assert.equal(P.trialState('avanzato', '2026-12-20T12:00:00Z', now), null);
+  assert.deepEqual(P.trialState('prova', '2026-12-20T12:00:00Z', now), { ends: '2026-12-20T12:00:00.000Z', daysLeft: 15, expired: false });
+  assert.equal(P.trialState('prova', '2026-12-05T18:00:00Z', now).daysLeft, 1);
+  assert.deepEqual(P.trialState('prova', '2026-12-01T00:00:00Z', now), { ends: '2026-12-01T00:00:00.000Z', daysLeft: 0, expired: true });
+  const sql = fs.readFileSync('migrations/sales/027_trial_end.sql', 'utf8');
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz;/);
+});
+test('trialOf: null before migration 027, the state after it', async () => {
+  const P = require('../api/_sales_plan.js');
+  const old = async () => { const e = new Error('no column'); e.code = '42703'; throw e; };
+  assert.equal(await P.trialOf(old, 'w', 'prova'), null);
+  const t = await P.trialOf(async () => [{ trial_ends_at: '2026-12-20T12:00:00Z' }], 'w', 'prova', Date.parse('2026-12-19T12:00:00Z'));
+  assert.equal(t.daysLeft, 1);
 });

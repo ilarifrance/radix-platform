@@ -80,7 +80,7 @@ test('settings on the product: CRM menu, no RADIX services or billing',()=>{
   assert.equal(A.areaOf({search:'?area=system',product:true}),'sales');
   assert.equal(A.areaOf({search:'?area=system'}),'system');
   assert.deepEqual(C.sectionsFor(true).map(s=>s.id),C.SECTIONS.map(s=>s.id).filter(id=>!['collegamenti','crediti'].includes(id)));
-  assert.equal(C.sectionsFor(false),C.SECTIONS);
+  assert.deepEqual(C.sectionsFor(false),C.SECTIONS.filter(s=>!s.product),'RADIX has no plans: no «Piano e pagamento»');assert.equal(C.sectionFromHash('#piano',false),'crm');assert.equal(C.sectionFromHash('#piano',true),'piano');
   assert.equal(C.sectionFromHash('#collegamenti',true),'profilo');
   assert.equal(C.sectionFromHash('#collegamenti',false),'collegamenti');
 });

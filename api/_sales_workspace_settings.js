@@ -40,7 +40,9 @@ async function read(sql,workspace,user){
   out.second_currency=x.second_currency&&x.second_currency!==out.currency?x.second_currency:null;out.exchange_rate=out.second_currency&&Number.isFinite(rate)&&rate>0?rate:null}
  catch(e){if(e&&e.code==='42703'){out.second_currency=null;out.exchange_rate=null;out.fx_pending=true}else throw e}
  const plan=await plans.planOf(sql,workspace);
- return {...out,plan,limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
+ // trial: null, or {ends, daysLeft, expired} for a workspace on «prova» with an end date (migration sales 027).
+ const trial=await plans.trialOf(sql,workspace,plan);
+ return {...out,plan,...(trial?{trial}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
 }
 async function handle(c,{sql,role,method,user}){
  // rows: the shape every /api/sales read has (the pages check it); settings: the same object by name.
