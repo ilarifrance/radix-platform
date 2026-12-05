@@ -42,7 +42,8 @@ function build(){
  $('workspace')?.addEventListener('change',()=>{messages=[];log.replaceChildren()});
 }
 // Sales Orbis without the Copilota in the plan: the button stays and says so (Francesco, 1/12).
-const off=()=>document.documentElement.hasAttribute('data-product')&&document.documentElement.getAttribute('data-plan')==='completo';
+// The same when the server has no AI key yet (html[data-ai="off"], set by sales/sales.js).
+const off=()=>{const h=document.documentElement;return h.hasAttribute('data-product')&&(h.getAttribute('data-plan')==='completo'||h.getAttribute('data-ai')==='off')};
 function offNote(){let n=document.querySelector('.cc-off');if(!n){n=E('div','Il Copilota AI non è attivo in questo workspace. Per attivarlo scrivi a support@salesorbis.com.','cc-off');n.setAttribute('role','status');document.body.append(n)}n.hidden=false;clearTimeout(offNote.t);offNote.t=setTimeout(()=>{n.hidden=true},6000)}
 function open(question){if(off()){css();offNote();return}if(!panel)build();if(!panel.open)panel.showModal();if(question)ask(question);else input.focus()}
 // On phones only the icon shows (crm-copilot.css): the name stays in aria-label and title.

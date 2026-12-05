@@ -60,7 +60,8 @@ async function read(sql,workspace,user){
  // buy: the plans that can be paid online here (api/_sales_billing.js); subscribed: the workspace already pays.
  const buy=billing.offered(process.env);let subscribed=false;
  if(buy.length){try{const r=await sql('SELECT stripe_subscription FROM sales_workspaces WHERE id=$1',[workspace]);subscribed=!!(r[0]&&r[0].stripe_subscription)}catch(e){if(!e||e.code!=='42703')throw e}}
- return {...out,plan,...(trial?{trial}:{}),...(welcome?{welcome:true}:{}),...(buy.length?{buy,subscribed}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
+ // ai_off: the server has no key for the AI, so the Copilota is shown as «non attivo» instead of failing when asked.
+ return {...out,plan,...(process.env.ANTHROPIC_API_KEY?{}:{ai_off:true}),...(trial?{trial}:{}),...(welcome?{welcome:true}:{}),...(buy.length?{buy,subscribed}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
 }
 async function handle(c,{sql,role,method,user}){
  // rows: the shape every /api/sales read has (the pages check it); settings: the same object by name.

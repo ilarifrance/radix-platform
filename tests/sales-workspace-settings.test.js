@@ -4,6 +4,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const W=require('../api/_sales_workspace_settings.js'),I=require('../lib/radix-i18n.js');
 const ws='11111111-1111-4111-8111-111111111111';
+// A placeholder, not a key: with it the server counts the AI as set up (without it the answers carry ai_off).
+process.env.ANTHROPIC_API_KEY='placeholder-for-tests';
 test('command: only the currency, only a known code, upper case',()=>{
   assert.deepEqual(W.command({workspace:ws,entity:'workspace_settings',action:'update',data:{currency:'usd'}}).data,{currency:'USD'});
   for(const data of [{currency:'XYZ'},{currency:''},{currency:'EUR',name:'x'},{}])assert.throws(()=>W.command({workspace:ws,entity:'workspace_settings',action:'update',data}),e=>e.status===400);
@@ -48,4 +50,15 @@ test('settings page and CRM: the Valuta card and the sync are wired',()=>{
   const st=fs.readFileSync(path.join(__dirname,'../shell/settings.js'),'utf8'),sa=fs.readFileSync(path.join(__dirname,'../sales/sales.js'),'utf8');
   assert.match(st,/currencyCard\(manage\)/);assert.match(st,/entity:'workspace_settings',action:'update'/);
   assert.match(sa,/syncCurrency\(\)/);
+});
+
+test('without an AI key the settings say ai_off, and the Copilota button reads it',async()=>{
+  const sql=async()=>[{currency:'EUR'}],saved=process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try{assert.equal((await W.handle({workspace:ws,entity:'workspace_settings'},{sql,role:'member',method:'GET',user:1})).settings.ai_off,true)}
+  finally{process.env.ANTHROPIC_API_KEY=saved}
+  assert.equal((await W.handle({workspace:ws,entity:'workspace_settings'},{sql,role:'member',method:'GET',user:1})).settings.ai_off,undefined);
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  assert.match(read('sales/sales.js'),/settings\.ai_off\)document\.documentElement\.setAttribute\('data-ai','off'\)/);
+  assert.match(read('sales/crm-copilot.js'),/getAttribute\('data-ai'\)==='off'/);
 });

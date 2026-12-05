@@ -63,7 +63,7 @@ test('pages: the menu drops Lead Intelligence without it, the Copilota button go
   assert.match(nav, /function markLead\(root\)/);
   assert.match(nav, /b\.textContent = 'Non abilitato'/);
   assert.match(nav, /setAttribute\('data-plan', plan\)/);
-  assert.match(read('sales/crm-copilot.css'), /html\[data-product\]\[data-plan="completo"\] \.cc-fab\{opacity:\.6\}/);
+  assert.match(read('sales/crm-copilot.css'), /html\[data-product\]\[data-plan="completo"\] \.cc-fab,html\[data-product\]\[data-ai="off"\] \.cc-fab\{opacity:\.6\}/);
   assert.match(read('sales/sales.js'), /localStorage\.setItem\('rx-ws-plan',plan\)/);
   const st = read('shell/settings.js');
   assert.match(st, /async piano\(out\)\{[\s\S]{0,120}out\.append\(await planCard\(\)\)/, 'the plan has its own entry, «Piano e pagamento»');

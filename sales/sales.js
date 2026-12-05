@@ -89,6 +89,8 @@ async function syncCurrency(){
   trialNotice(d&&d.settings&&d.settings.trial);
   // First access of the owner on Sales Orbis: three short questions, once per workspace (sales/crm-welcome.js).
   window.RadixCrmWelcome?.offer(d&&d.settings);
+  // No AI key on the server: the Copilota button says «non attivo» (sales/crm-copilot.js reads html[data-ai]).
+  if(d&&d.settings&&d.settings.ai_off)document.documentElement.setAttribute('data-ai','off');else document.documentElement.removeAttribute('data-ai');
   const plan=d&&d.settings&&d.settings.plan;if(plan){try{localStorage.setItem('rx-ws-plan',plan)}catch{}window.dispatchEvent(new CustomEvent('rx-ws-plan',{detail:plan}))}
   if(!code)return;
   let before=null;try{before=localStorage.getItem(I.WS_KEY)}catch{}
