@@ -35,12 +35,26 @@ async function stripeWebhook(req,res){
  try{return res.status(200).json(await billing.webhook(getStore(),req,res));}
  catch(e){if(!e.status)console.error('accounting stripe webhook',e);res.status(e.status||500).json({error:e.status?e.message:'Errore interno.'});}
 }
-module.exports=require('./_product').radixOnly(async function(req,res){
+// Sales Orbis: the Stripe webhook of the CRM plans (api/_sales_billing.js) arrives at /api/sales-stripe, rewritten here
+// (vercel.json) because this is the function that reads the raw body. It answers on the product too.
+async function salesStripeWebhook(req,res){
+ res.setHeader('Cache-Control','no-store');
+ const sb=require('./_sales_billing');
+ try{
+  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'Metodo non consentito.'});}
+  const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>1e6)return res.status(413).json({error:'Richiesta troppo grande.'});chunks.push(Buffer.from(c));}
+  const raw=Buffer.isBuffer(req.rawBody)?req.rawBody:Buffer.concat(chunks),client=require('./_db').sql();
+  return res.status(200).json(await sb.webhook({sql:(text,params)=>client(text,params),raw,signature:req.headers['stripe-signature']}));
+ }catch(e){if(!e.status)console.error('sales stripe webhook',e&&e.code,e&&e.message);return res.status(e.status||500).json({error:e.status?e.message:'Errore interno.'});}
+}
+const radixHandler=require('./_product').radixOnly(async function(req,res){
  if(req.query&&req.query.stripe==='webhook')return stripeWebhook(req,res);
  if(req.method!=='GET'&&req.method!=='HEAD'&&req.body===undefined){
   try{req.body=await readJson(req);}catch(e){res.setHeader('Cache-Control','no-store');return res.status(e.status||400).json({error:e.status?e.message:'Richiesta non leggibile.'});}
  }
  return handler(req,res);
 });
+module.exports=function(req,res){return req.query&&req.query.stripe==='sales'?salesStripeWebhook(req,res):radixHandler(req,res)};
 module.exports.config={api:{bodyParser:false}};
+module.exports.salesStripeWebhook=salesStripeWebhook;
 module.exports.stripeWebhook=stripeWebhook;

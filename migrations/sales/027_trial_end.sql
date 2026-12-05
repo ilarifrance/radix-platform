@@ -5,4 +5,7 @@ BEGIN;
 ALTER TABLE sales_workspaces ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz;
 -- The answers of the first access (role, team size, where to start; api/_sales_workspace_settings.js). NULL = never asked.
 ALTER TABLE sales_workspaces ADD COLUMN IF NOT EXISTS onboarding jsonb;
+-- The Stripe customer and subscription of a workspace that pays (api/_sales_billing.js). NULL = none.
+ALTER TABLE sales_workspaces ADD COLUMN IF NOT EXISTS stripe_customer text;
+ALTER TABLE sales_workspaces ADD COLUMN IF NOT EXISTS stripe_subscription text;
 COMMIT;

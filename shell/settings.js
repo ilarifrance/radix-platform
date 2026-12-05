@@ -271,6 +271,8 @@ const PLAN_TEXT={prova:['Prova','Tutto incluso, Copilota e Lead Intelligence com
  completo:['Completo','Il CRM completo: aziende, contatti, pipeline, attività, posta, campagne e vendite. Il Copilota è nei piani Avanzato ed Extreme.'],
  avanzato:['Avanzato','Il CRM completo e il Copilota. Lead Intelligence è nel piano Extreme.'],
  extreme:['Extreme','Il CRM completo, il Copilota e Lead Intelligence.']};
+// Price per user per month, in euro (the amount charged is the one of the Stripe price: STRIPE_PRICE_* on the server).
+const PLAN_PRICE={completo:8,avanzato:17,extreme:59};
 // The monthly limits of the plan, for the signed-in user (api/_sales_plan.js).
 const PLAN_METER=[['ai','Richieste al Copilota: {0} su {1}'],['lead','Ricerche email a pagamento: {0} su {1}'],['send','Email messe in coda: {0} su {1}']];
 async function planCard(){
@@ -283,7 +285,23 @@ async function planCard(){
  if(tr&&tr.ends){const day=new Date(tr.ends).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Rome'});
   const p=E('p',tr.expired?'La prova è finita il '+day+'.':tr.daysLeft===1?'Ultimo giorno di prova: finisce il '+day+'.':'La prova finisce il '+day+': restano '+tr.daysLeft+' giorni.','st-strong');
   if(tr.expired||tr.daysLeft<=5)p.classList.add('st-warn');c.append(p)}
- if(plan==='prova'){const how=E('p','Per continuare dopo la prova scegli un piano: Completo, Avanzato o Extreme. Scrivi a ','st-note');const m=A('sales@salesorbis.com','mailto:sales@salesorbis.com');m.setAttribute('data-i18n-skip','');how.append(m,' e lo attiviamo noi; i tuoi dati restano dove sono.');c.append(how)}
+ // Paying online (api/_sales_billing.js): only when the site has Stripe set up, and only owner and admin see the buttons.
+ const buy=Array.isArray(s.buy)?s.buy.filter(p=>PLAN_TEXT[p]&&p!=='prova'):[],manage=C.canManage(role());
+ const pay=async(action,data,b)=>{b.disabled=true;error('');notice('Apro la pagina di pagamento…');
+  try{const d=await api('billing',{body:{workspace:S.workspace,entity:'billing',action,data}});if(d&&typeof d.url==='string'&&/^https:\/\//.test(d.url)){location.href=d.url;return}throw new Error('Pagina di pagamento non disponibile: riprova tra poco.')}
+  catch(e){notice('');error(e.message);b.disabled=false}};
+ if(new URLSearchParams(location.search).get('pagamento')==='ok')c.append(E('p','Pagamento ricevuto, grazie. Il piano si aggiorna entro pochi secondi: se vedi ancora quello vecchio, ricarica la pagina.','st-strong'));
+ if(buy.length&&manage&&s.subscribed){
+  c.append(E('p','Carta, fatture, numero di utenti, cambio di piano e disdetta si gestiscono nella pagina sicura di Stripe.','st-note'));
+  const row=E('div',undefined,'st-actions'),b=B('Gestisci abbonamento',()=>pay('portal',{},b),'st-btn st-primary');row.append(b);c.append(row);
+ }else if(buy.length&&manage){
+  c.append(E('p','Scegli un piano','st-strong'),E('p','Si paga con carta nella pagina sicura di Stripe, un utente per ogni persona del workspace. Prima di pagare vedi il totale; puoi disdire quando vuoi.','st-note'));
+  const list=E('div',undefined,'st-plans');
+  for(const p of buy){const box=E('div',undefined,'st-plan'+(p===plan?' st-plan-on':''));box.append(E('b',PLAN_TEXT[p][0]),E('span',PLAN_PRICE[p]+' € per utente al mese','st-plan-price'),E('small',PLAN_TEXT[p][1]));
+   const b=B('Scegli '+PLAN_TEXT[p][0],()=>pay('checkout',{plan:p},b),'st-btn st-primary');box.append(b);list.append(box)}
+  c.append(list);
+ }else if(buy.length&&plan==='prova')c.append(E('p','Il piano lo sceglie e lo paga un owner o un admin del workspace.','st-note'));
+ else if(plan==='prova'){const how=E('p','Per continuare dopo la prova scegli un piano: Completo, Avanzato o Extreme. Scrivi a ','st-note');const m=A('sales@salesorbis.com','mailto:sales@salesorbis.com');m.setAttribute('data-i18n-skip','');how.append(m,' e lo attiviamo noi; i tuoi dati restano dove sono.');c.append(how)}
  const lim=s.limits||{},use=s.usage||{},rows=PLAN_METER.filter(([k])=>lim[k]>0);
  if(rows.length){
   c.append(E('p','I tuoi limiti di questo mese','st-strong'));

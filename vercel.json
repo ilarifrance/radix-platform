@@ -36,6 +36,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/sales-stripe",
+      "destination": "/api/accounting?stripe=sales"
+    },
+    {
       "source": "/api/accounting-stripe",
       "destination": "/api/accounting?stripe=webhook"
     },

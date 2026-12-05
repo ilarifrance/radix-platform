@@ -6,6 +6,7 @@
    of the second»): each opportunity then carries both amounts (sales/crm-fx.js). Before 025 reads say fx_pending. */
 const I18N=require('../lib/radix-i18n.js');
 const plans=require('./_sales_plan');
+const billing=require('./_sales_billing');
 const ENTITY='workspace_settings';
 class SettingsError extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(status,message)=>{throw new SettingsError(status,message)};
@@ -56,7 +57,10 @@ async function read(sql,workspace,user){
  let welcome=false;
  try{const r=await sql('SELECT onboarding FROM sales_workspaces WHERE id=$1',[workspace]);welcome=!!(r[0]&&Object.hasOwn(r[0],'onboarding')&&r[0].onboarding===null)}
  catch(e){if(!e||e.code!=='42703')throw e}
- return {...out,plan,...(trial?{trial}:{}),...(welcome?{welcome:true}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
+ // buy: the plans that can be paid online here (api/_sales_billing.js); subscribed: the workspace already pays.
+ const buy=billing.offered(process.env);let subscribed=false;
+ if(buy.length){try{const r=await sql('SELECT stripe_subscription FROM sales_workspaces WHERE id=$1',[workspace]);subscribed=!!(r[0]&&r[0].stripe_subscription)}catch(e){if(!e||e.code!=='42703')throw e}}
+ return {...out,plan,...(trial?{trial}:{}),...(welcome?{welcome:true}:{}),...(buy.length?{buy,subscribed}:{}),limits:{...plans.limits(plan)},usage:user?await plans.usage(sql,workspace,user):{ai:0,lead:0,send:0}};
 }
 async function handle(c,{sql,role,method,user}){
  // rows: the shape every /api/sales read has (the pages check it); settings: the same object by name.
