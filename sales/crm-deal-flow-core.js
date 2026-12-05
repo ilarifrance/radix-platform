@@ -21,7 +21,7 @@ function suggestions(stage,opp,tasks,Playbook,now){
  return plan.steps.filter(s=>!s.done).map(s=>({title:s.title,label:tagOf(s.title),days:clamp(s.day,0)}));
 }
 // The «ricontatto» reminder offered on every move; preselected unless the stage closes the deal.
-function recontact(stage){const t=String(stage&&stage.title||'').toLocaleLowerCase('it');return {days:3,checked:!/vint|perd|chius|firmat|clien/.test(t)}}
+function recontact(stage){const t=String(stage&&stage.title||'').toLocaleLowerCase('it');return {days:3,checked:!/vint|perd|chius|firmat|clien|\bwon\b|\blost\b|closed|signed|customer/.test(t)}}
 // choice: {activity:{kind,body}|null, tasks:[{title,days}]}. opp: the deal. Returns {interaction, tasks}.
 function payloads(opp,choice,opts){
  const o=opp||{},c=choice||{},now=opts&&Number.isFinite(opts.now)?opts.now:Date.now(),name=text(o.title,120)||'Opportunità';

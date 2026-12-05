@@ -6,11 +6,11 @@
 (function(root){
 const DAY=864e5;
 const PLAYBOOKS=Object.freeze([
- {id:'nuovo',match:/lead|nuov|primo contatto|prospect/,name:'Primo contatto',steps:[{day:0,title:'Telefonata di scoperta con il referente'},{day:1,title:'Verifica budget, decisore e tempi'},{day:2,title:'Registra i bisogni emersi nelle note'}]},
- {id:'qualifica',match:/qualific|scoperta|analisi|incontro|demo/,name:'Qualifica',steps:[{day:1,title:'Mappa chi decide e chi influenza la scelta'},{day:3,title:'Fissa l’incontro o la demo'},{day:3,title:'Aggiorna valore e data di chiusura prevista'}]},
- {id:'proposta',match:/propost|offert|preventiv/,name:'Proposta',steps:[{day:0,title:'Invia la proposta con prezzo e tempi'},{day:3,title:'Telefonata per raccogliere le obiezioni'},{day:7,title:'Follow-up scritto sulla proposta'}]},
- {id:'trattativa',match:/trattativ|negozia|contratt/,name:'Trattativa',steps:[{day:1,title:'Concorda le condizioni finali con chi decide'},{day:3,title:'Prepara il contratto'},{day:5,title:'Conferma la data della firma'}]},
- {id:'vinto',match:/vint|chius|clien|firmat/,name:'Cliente acquisito',steps:[{day:1,title:'Avvia il progetto: incontro di partenza'},{day:30,title:'Chiedi una referenza o una recensione'}]}
+ {id:'nuovo',match:/lead|nuov|\bnew\b|primo contatto|first contact|prospect/,name:'Primo contatto',steps:[{day:0,title:'Telefonata di scoperta con il referente'},{day:1,title:'Verifica budget, decisore e tempi'},{day:2,title:'Registra i bisogni emersi nelle note'}]},
+ {id:'qualifica',match:/qualifi|scoperta|discovery|analisi|incontro|meeting|demo/,name:'Qualifica',steps:[{day:1,title:'Mappa chi decide e chi influenza la scelta'},{day:3,title:'Fissa l’incontro o la demo'},{day:3,title:'Aggiorna valore e data di chiusura prevista'}]},
+ {id:'proposta',match:/propost|proposal|offert|offer|preventiv|quot/,name:'Proposta',steps:[{day:0,title:'Invia la proposta con prezzo e tempi'},{day:3,title:'Telefonata per raccogliere le obiezioni'},{day:7,title:'Follow-up scritto sulla proposta'}]},
+ {id:'trattativa',match:/trattativ|negozia|negotiat|contratt|contract/,name:'Trattativa',steps:[{day:1,title:'Concorda le condizioni finali con chi decide'},{day:3,title:'Prepara il contratto'},{day:5,title:'Conferma la data della firma'}]},
+ {id:'vinto',match:/vint|\bwon\b|chius|closed won|clien|customer|firmat|signed/,name:'Cliente acquisito',steps:[{day:1,title:'Avvia il progetto: incontro di partenza'},{day:30,title:'Chiedi una referenza o una recensione'}]}
 ]);
 const GENERIC=Object.freeze({id:'generico',name:'Passi base',steps:[{day:0,title:'Aggiorna fase, valore e data di chiusura'},{day:3,title:'Prossimo contatto con il referente'}]});
 const low=s=>String(s||'').toLocaleLowerCase('it');
