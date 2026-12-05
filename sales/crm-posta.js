@@ -37,7 +37,7 @@ async function workspace(){const gen=++S.gen;S.mailbox='';S.items=[];S.open=null
   // Not an error: the first step of the setup, with the link to where it is done.
   status('Nessuna casella Microsoft 365 collegata in questo workspace. Collegala con «Collega con Microsoft 365» in ');
   const go=E('a','Impostazioni › Caselle email');go.href='/impostazioni.html#caselle';$('pm-status').append(go,'.');return}
- for(const m of S.mailboxes){const o=E('option',(m.label||m.from_email)+' · '+m.from_email);o.value=m.id;sel.append(o)}sel.disabled=S.mailboxes.length<2;S.mailbox=sel.value;
+ for(const m of S.mailboxes){const o=E('option',m.label&&m.label!==m.from_email?m.label+' · '+m.from_email:m.from_email);o.value=m.id;sel.append(o)}sel.disabled=S.mailboxes.length<2;S.mailbox=sel.value;
  crm(gen);await folder()}
 // The CRM side, loaded once per workspace: contacts (to match addresses), companies, opportunities, email interactions.
 async function crm(gen){try{const [contacts,companies,opportunities,interactions,processes,stages]=await Promise.all(['contacts','companies','opportunities','interactions','processes','stages'].map(e=>pages(e,gen)));
@@ -47,7 +47,7 @@ async function folder(append){if(!S.mailbox)return;const gen=S.gen;if(!append){S
  status(S.search?'Ricerca in corso…':'Lettura della casella…');$('pm-more').hidden=true;
  try{const d=await get({entity:'mail',workspace:S.workspace,mailbox:S.mailbox,folder:S.folder,skip:String(S.skip),...(S.search?{search:S.search}:{})});if(gen!==S.gen)return;
   S.items=append?[...S.items,...d.rows.filter(r=>!S.items.some(x=>x.id===r.id))]:d.rows;S.more=!S.search&&d.rows.length===25&&S.skip<975;
-  status(S.items.length?(S.search?S.items.length+' risultati per «'+S.search+'».':'Ultime '+S.items.length+' mail · '+(S.folder==='sent'?'Inviata':'In arrivo')+'.'):'Nessuna mail qui.');drawList()}
+  status(S.items.length?(S.search?S.items.length+' risultati per «'+S.search+'».':'Ultime '+S.items.length+' mail · '+(S.folder==='sent'?'Inviata':'In arrivo')+(own()?' · '+own():'')+'.'):'Nessuna mail qui.');drawList()}
  catch(e){if(gen!==S.gen)return;S.items=[];drawList();status(e.message,true);if(e.code==='needs_reconnect')reconnectHint()}}
 function reconnectHint(){const host=$('pm-read');host.replaceChildren(E('h2','Serve un nuovo collegamento della casella','pm-force'),
  E('p','La casella è stata collegata prima che RADIX chiedesse il permesso di leggere la posta. Vai in Impostazioni › Caselle email e premi di nuovo «Collega con Microsoft 365» con lo stesso account: Microsoft chiederà di consentire la lettura. L’invio continua a funzionare anche prima.'),
