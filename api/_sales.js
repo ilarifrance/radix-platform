@@ -284,6 +284,8 @@ function createHandler({getSessionUser,getStore}){
    // Sales Orbis plans: on the product, Lead Intelligence only with «prova» or «extreme»; monthly limits per user (api/_sales_plan.js).
    const onProduct=isProductRequest(req,process.env);
    {const locked=await plans.gate(c.entity,c.workspace,{sql:store.sql,product:onProduct});if(locked)fail(locked[0],locked[1]);}
+   // A trial that has ended: the workspace stays readable, every change waits for a plan (buying one stays possible).
+   if(req.method==='POST'&&!c.billing&&await plans.readOnly(store.sql,c.workspace,{product:onProduct}))fail(402,plans.TRIAL_OVER);
    const meter=req.method==='POST'&&(c.mailq||c.finder)?await plans.meter(store.sql,{workspace:c.workspace,user:user.uid,product:onProduct}):null;
    // The link of «Calendario da abbonare»: every member, viewers included (the feed only shows what they can already read).
    if(c.entity==='calendar_feed'){let token;try{token=calendarFeed.sign(calendarFeed.secretOf(process.env),{uid:user.uid,workspace:c.workspace})}catch{fail(503,'Link del calendario non disponibile: manca la chiave del server (JWT_SECRET).')}return res.status(200).json({token,path:'/api/sales?calendar='+token});}

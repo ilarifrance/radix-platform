@@ -172,5 +172,30 @@ test('a trial workspace has a monthly ceiling for all its users together; paid p
   assert.ok(over.calls.some(t => /GREATEST\(used-/.test(t)), 'what went over the ceiling is given back');
   const under = fake('prova', 300); await (await Plan.meter(under, { workspace: ws, user: 7, product: true })).take('ai', 1);
   const paid = fake('extreme', 99999); await (await Plan.meter(paid, { workspace: ws, user: 7, product: true })).take('ai', 1);
-  assert.ok(!paid.calls.some(t => /SUM\(used\)/.test(t)), 'paid plans: only the limit per user');
+  assert.ok(!paid.calls.some(t => /SUM\(used\)/.test(t) && !/GROUP BY metric/.test(t)), 'paid plans: no ceiling in requests for the workspace');
+});
+
+test('after the trial the workspace is read-only; money ceilings stop AI and paid lookups', async () => {
+  const ws = '11111111-1111-4111-8111-111111111111', past = new Date(Date.now() - 864e5).toISOString(), future = new Date(Date.now() + 864e5).toISOString();
+  const db = ({ plan = 'prova', ends = null, wsSpent = 0, allSpent = 0 }) => { const calls = []; const sql = async (text, params) => { calls.push(text);
+    if (/SELECT plan FROM/.test(text)) return [{ plan }];
+    if (/SELECT trial_ends_at/.test(text)) return [{ trial_ends_at: ends }];
+    if (/INSERT INTO sales_plan_usage/.test(text)) return [{ used: 1 }];
+    if (/GROUP BY metric/.test(text)) return [{ metric: 'ai', used: Math.round((params.length ? wsSpent : allSpent) / Plan.COST.ai) }];
+    if (/SUM\(used\)/.test(text)) return [{ used: 1 }];
+    return []; }; sql.calls = calls; return sql; };
+  assert.equal(await Plan.readOnly(db({ ends: past }), ws, { product: true }), true);
+  assert.equal(await Plan.readOnly(db({ ends: future }), ws, { product: true }), false);
+  assert.equal(await Plan.readOnly(db({ ends: past }), ws, { product: false }), false, 'RADIX: never');
+  assert.equal(await Plan.readOnly(db({ plan: 'avanzato', ends: past }), ws, { product: true }), false, 'a paid plan has no trial');
+  const m = o => Plan.meter(db(o), { workspace: ws, user: 7, product: true, env: {} });
+  await assert.rejects((await m({ ends: past })).take('ai', 1), e => e.status === 402 && e.message === Plan.TRIAL_OVER);
+  await assert.rejects((await m({ plan: 'extreme', wsSpent: 30.03 })).take('ai', 1), e => e.status === 429 && e.message === Plan.OVER_BUDGET);
+  await assert.rejects((await m({ plan: 'extreme', allSpent: 150.03 })).take('lead', 1), e => e.status === 429 && e.message === Plan.PRODUCT_PAUSED);
+  await (await m({ plan: 'extreme', wsSpent: 29, allSpent: 149 })).take('ai', 1);
+  await (await m({ plan: 'extreme', wsSpent: 99, allSpent: 999 })).take('send', 1);
+  assert.equal(Plan.productBudget({ SALES_PROVIDER_BUDGET_EUR: '80' }), 80);
+  assert.equal(Plan.productBudget({}), 150);
+  const api = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'api', '_sales.js'), 'utf8');
+  assert.match(api, /req\.method==='POST'&&!c\.billing&&await plans\.readOnly\(/, 'changes stop, buying a plan stays possible');
 });

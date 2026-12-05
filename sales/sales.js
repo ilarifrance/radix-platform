@@ -78,7 +78,7 @@ function trialNotice(t){
  const old=document.getElementById('crm-trial');if(old)old.remove();
  if(!t||!t.ends||!(t.expired||t.daysLeft<=5))return;
  const box=el('aside',undefined,'panel crm-trial');box.id='crm-trial';box.setAttribute('role','status');
- box.append(el('strong',t.expired?'La prova è finita.':t.daysLeft===1?'Ultimo giorno di prova.':'La prova finisce tra '+t.daysLeft+' giorni.'),' ');
+ box.append(el('strong',t.expired?'La prova è finita: il CRM è in sola lettura.':t.daysLeft===1?'Ultimo giorno di prova.':'La prova finisce tra '+t.daysLeft+' giorni.'),' ');
  const a=el('a','Scegli un piano');a.href='/impostazioni.html?area=sales#piano';box.append(a);
  const c=$('content');if(c&&c.parentNode)c.parentNode.insertBefore(box,c);
 }

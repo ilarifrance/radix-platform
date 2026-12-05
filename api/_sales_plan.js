@@ -41,6 +41,16 @@ const OVER_TRIAL = Object.freeze({
   lead: 'Il workspace ha usato tutte le ricerche email a pagamento previste dalla prova per questo mese. Con un piano a pagamento il limite è per utente.',
   send: 'Il workspace ha usato tutte le email previste dalla prova per questo mese. Con un piano a pagamento il limite è per utente.'
 });
+// A trial that has ended leaves the workspace readable and stops every change, until a plan is bought.
+const TRIAL_OVER = 'La prova è finita: il CRM è in sola lettura. Per continuare a lavorare scegli un piano in Impostazioni › Piano e pagamento.';
+/* Money ceilings, in euro per calendar month, on what we pay to providers (AI and paid email searches). They are estimates
+   from the counted requests (COST, same numbers as docs/sales-orbis.md): the hard ceiling is the spend limit set in the
+   provider's own console. One workspace: 30 €. The whole product: SALES_PROVIDER_BUDGET_EUR, 150 € when not set. */
+const COST = Object.freeze({ ai: 0.03, lead: 0.035 });
+const WORKSPACE_BUDGET_EUR = 30, PRODUCT_BUDGET_EUR = 150;
+const OVER_BUDGET = 'Il workspace ha raggiunto il tetto di spesa di questo mese per Copilota e ricerche a pagamento. Si azzera il primo del mese: per alzarlo scrivi a support@salesorbis.com.';
+const PRODUCT_PAUSED = 'Copilota e ricerche a pagamento sono in pausa fino al primo del mese: è stato raggiunto il tetto di spesa del servizio. Il resto del CRM funziona.';
+function productBudget(env) { const n = Number((env || {}).SALES_PROVIDER_BUDGET_EUR); return Number.isFinite(n) && n > 0 ? n : PRODUCT_BUDGET_EUR; }
 const NOT_READY = 'Il conteggio dei limiti del piano non è ancora attivo in questo archivio: serve la migrazione sales 024 (da approvare).';
 
 class LimitError extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -97,6 +107,19 @@ async function workspaceUsed(sql, workspace, metric) {
     return Number(r[0] && r[0].used) || 0;
   } catch (e) { if (missing(e)) return 0; throw e; }
 }
+// Estimated euro spent this month on providers: by one workspace, or by the whole product (workspace null).
+async function spent(sql, workspace) {
+  try {
+    const r = await sql(`SELECT metric,COALESCE(SUM(used),0)::int AS used FROM sales_plan_usage WHERE month=${MONTH} AND metric IN ('ai','lead')${workspace ? ' AND workspace_id=$1' : ''} GROUP BY metric`, workspace ? [workspace] : []);
+    return r.reduce((t, x) => t + (COST[x.metric] || 0) * (Number(x.used) || 0), 0);
+  } catch (e) { if (missing(e)) return 0; throw e; }
+}
+// true when the trial of the workspace has ended (only on the product; false without the column or without an end date).
+async function readOnly(sql, workspace, { product, now } = {}) {
+  if (!product || !workspace) return false;
+  const t = await trialOf(sql, workspace, await planOf(sql, workspace), now);
+  return !!(t && t.expired);
+}
 // Gives back what was taken and not used (a failed AI call, a provider that did not answer, emails not queued).
 async function give(sql, { workspace, user, metric, n }) {
   if (!Number.isSafeInteger(n) || n <= 0) return;
@@ -114,13 +137,15 @@ async function usage(sql, workspace, user) {
 }
 /* The meter of one request: null off the product (no limits), else {plan, take(metric,n), give(metric,n)}.
    take throws a LimitError (429 over the limit, 403 when the plan has no allowance at all, 503 before migration 024). */
-async function meter(sql, { workspace, user, product }) {
+async function meter(sql, { workspace, user, product, env = process.env }) {
   if (!product) return null;
   const plan = await planOf(sql, workspace), lim = limits(plan);
+  const trial = await trialOf(sql, workspace, plan);
   return {
     plan,
     limits: lim,
     async take(metric, n) {
+      if (trial && trial.expired) throw new LimitError(402, TRIAL_OVER);
       if (!lim[metric]) throw new LimitError(403, metric === 'ai' ? COPILOT_LOCKED : metric === 'lead' ? LOCKED : OVER.send);
       if (!(await take(sql, { workspace, user, metric, n, limit: lim[metric] }))) throw new LimitError(429, OVER[metric]);
       // The ceiling of the workspace, checked after the user's own: what went over is given back at once.
@@ -128,6 +153,11 @@ async function meter(sql, { workspace, user, product }) {
       if (cap && n > 0 && (await workspaceUsed(sql, workspace, metric)) > cap) {
         await give(sql, { workspace, user, metric, n });
         throw new LimitError(429, OVER_TRIAL[metric]);
+      }
+      // The money ceilings: the workspace first, then the whole product.
+      if (COST[metric] && n > 0) {
+        const over = (await spent(sql, workspace)) > WORKSPACE_BUDGET_EUR ? OVER_BUDGET : (await spent(sql, null)) > productBudget(env) ? PRODUCT_PAUSED : '';
+        if (over) { await give(sql, { workspace, user, metric, n }); throw new LimitError(429, over); }
       }
     },
     give(metric, n) { return give(sql, { workspace, user, metric, n }); }
@@ -146,5 +176,5 @@ async function aiWorkspace(sql, user, wanted) {
   }
   return best;
 }
-module.exports = { WORKSPACE_LIMITS, OVER_TRIAL, workspaceUsed, TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
+module.exports = { TRIAL_OVER, COST, WORKSPACE_BUDGET_EUR, PRODUCT_BUDGET_EUR, OVER_BUDGET, PRODUCT_PAUSED, productBudget, spent, readOnly, WORKSPACE_LIMITS, OVER_TRIAL, workspaceUsed, TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
   has, limits, planOf, gate, take, give, usage, meter, aiWorkspace };
