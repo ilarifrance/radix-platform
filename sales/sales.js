@@ -57,7 +57,7 @@ async function api(entity, options={}) {
 }
 async function load(entity, append=false){
  const generation=state.generation;const offset=append?state.offset[entity]:0;
- try{const data=await api(entity,{offset,limit:PAGE,...(entity==='tasks'?{due:state.taskDue}:{}),...(state.search[entity]!==undefined?{search:state.search[entity]}:{})});if(!current(generation))return;state.rows[entity]=append?[...rows(entity),...data.rows.filter(r=>!rows(entity).some(old=>old.id===r.id))]:data.rows;state.offset[entity]=offset+data.rows.length;state.more[entity]=data.rows.length>0&&data.rows.length===(Number(data.limit)||100);delete state.errors[entity];}
+ try{const data=await api(entity,{offset,limit:PAGE,...(entity==='tasks'?{due:state.taskDue}:{}),...(state.search[entity]!==undefined?{search:state.search[entity]}:{})});if(!current(generation))return;state.rows[entity]=append?[...rows(entity),...data.rows.filter(r=>!rows(entity).some(old=>old.id===r.id))]:data.rows;state.offset[entity]=offset+data.rows.length;state.more[entity]=data.rows.length>0&&data.rows.length===(Number(data.limit)||100);delete state.errors[entity];ownWords(entity,data.rows);}
  catch(e){if(!current(generation))throw e;state.errors[entity]=e.message;if(!append){state.rows[entity]=[];state.more[entity]=false;}throw e;}
 }
 async function reload(){
@@ -180,6 +180,9 @@ function memberControls(row){
  return [el('p','Ruolo: '+(ROLE_NAMES[row.role]||row.role)+(row.id===state.me?' · tu':''),'muted')];
 }
 // In-app reminder: my open tasks that are overdue or due within 24 hours.
+// What the workspace wrote (titles, names, notes) is shown as written in every language (lib/radix-i18n.js own()).
+const OWN_FIELDS={tasks:['title','description'],opportunities:['title','notes'],interactions:['title','body'],companies:['name','notes'],contacts:['name','notes'],tickets:['title','description'],leads:['title','name','notes']};
+function ownWords(entity,list){const f=OWN_FIELDS[entity],I=window.RadixI18n;if(!f||!I||!I.own)return;const out=[];for(const r of list||[])for(const k of f)if(r&&r[k])out.push(String(r[k]));I.own(out)}
 function reminderPanel(){
  if(!state.me)return null;const now=Date.now(),soon=now+864e5;
  const mine=rows('tasks').filter(t=>t.assignee_id===state.me&&t.status!=='done'&&t.due_at);
@@ -187,7 +190,7 @@ function reminderPanel(){
  if(!late.length&&!due.length)return null;
  const box=el('aside',undefined,'panel reminder');box.setAttribute('role','status');
  box.append(el('strong','Promemoria'),el('p',[late.length?late.length+(late.length===1?' attività scaduta':' attività scadute'):'',due.length?due.length+' in scadenza entro 24 ore':''].filter(Boolean).join(' · ')));
- const list=el('ul');[...late,...due].slice(0,5).forEach(t=>{const li=el('li',title(t)+' · '+when(t.due_at));list.append(li);});box.append(list);
+ const list=el('ul');[...late,...due].slice(0,5).forEach(t=>{const li=el('li'),own=el('span',title(t));own.setAttribute('data-i18n-skip','');li.append(own,' · '+when(t.due_at));list.append(li);});box.append(list);
  const a=el('a','Apri le attività');a.href='#tasks';box.append(a);return box;
 }
 function render(){
