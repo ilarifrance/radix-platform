@@ -67,3 +67,8 @@ test('settings: buy and subscribed appear only when Stripe is set up',async()=>{
  try{const s=(await W.handle({workspace:ws},{sql,role:'owner',method:'GET'})).settings;assert.deepEqual(s.buy,['completo','extreme']);assert.equal(s.subscribed,true)}
  finally{for(const k of Object.keys(env)){if(keep[k]===undefined)delete process.env[k];else process.env[k]=keep[k]}}
 });
+
+test('the webhook function finds every accounting module when bundled: management is required by name', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'api', '_accounting.js'), 'utf8');
+  assert.match(src, /require\('\.\.\/lib\/accounting\/management'\)/);
+});
