@@ -135,12 +135,36 @@
     else if (!a.querySelector('span')) { var t = document.createElement('span'); t.textContent = item.text; a.textContent = ''; a.append(t); }
     return a;
   }
+  // Every page outside the CRM is a new page load: the menu is drawn again. It must look as it was left (Francesco,
+  // 5/12): same scroll position, «Altro» still open if it was. Remembered for this tab only (sessionStorage).
+  var STAY = 'sx-nav-stay';
+  function stay(root, fold) {
+    if (root.sxStay || !root.addEventListener) return;
+    root.sxStay = true;
+    var box = root.closest && root.closest('.sx-side') || root, was = null;
+    try { was = JSON.parse(sessionStorage.getItem(STAY) || 'null'); } catch (e) { was = null; }
+    var save = function () {
+      try { sessionStorage.setItem(STAY, JSON.stringify({ top: box.scrollTop || 0, open: !!(fold && fold.open) })); } catch (e) {}
+    };
+    if (was) {
+      if (fold && was.open) fold.open = true;
+      var put = function () { if (was.top) box.scrollTop = was.top; };
+      put();
+      if (window.requestAnimationFrame) window.requestAnimationFrame(put);
+      // The CRM page draws its content a moment later: until then the menu may be too short to scroll.
+      setTimeout(put, 250); setTimeout(put, 900);
+    }
+    root.addEventListener('click', save, true);
+    if (fold) fold.addEventListener('toggle', save);
+    window.addEventListener('pagehide', save);
+  }
   function mark(root) {
     [].slice.call(root.querySelectorAll('a.sx-link')).forEach(function (a) {
       if (isCurrent(a.href)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     var fold = root.querySelector('details.sx-fold');
     if (fold && fold.querySelector('[aria-current]')) fold.open = true;
+    stay(root, fold);
     // On phones the menu is one scrolling row: bring the current page into view.
     var cur = root.querySelector('a.sx-link[aria-current]');
     if (cur && root.scrollWidth > root.clientWidth) root.scrollLeft = cur.offsetLeft - root.offsetLeft - 12;

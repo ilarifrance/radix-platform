@@ -77,7 +77,7 @@ function table(d,title,rows,opts){const p=E('section',undefined,'tv-panel tv-tab
   if(!rows.length){p.append(E('p',opts.empty,'tv-empty'));return p}
   const t=E('table');const th=E('thead'),hr=E('tr');['Attività','Relativa a','Scadenza','Priorità','Assegnata a','Stato'].forEach(x=>hr.append(E('th',x)));th.append(hr);t.append(th);const tb=E('tbody');
   for(const r of rows.slice(0,opts.limit||50)){const tr=E('tr');const x=dd(r.due_at);const late=x&&+x<t0()&&r.status!=='done';
-    const a=E('td');const canDo=r.status!=='done'&&window.RadixSalesApp?.writable('tasks');a.append(canDo?checkButton(r,'sm'+(late?' late':'')):E('span',late?'⚠':r.status==='done'?'✓':'○','tv-dot'+(late?' late':'')),document.createTextNode(r.title));
+    const a=E('td');const canDo=r.status!=='done'&&window.RadixSalesApp?.writable('tasks');a.append(canDo?checkButton(r,'sm'+(late?' late':'')):E('span',late?'⚠':r.status==='done'?'✓':'○','tv-dot'+(late?' late':'')),(()=>{const x=E('span',r.title);x.setAttribute('data-i18n-skip','');return x})());
     const pr=E('td');if(PRI[r.priority])pr.append(E('span',PRI[r.priority][0],'tv-pri '+PRI[r.priority][1]));else pr.textContent='—';
     const who=E('td');const av=E('span',initials(member(d,r.assignee_id)),'tv-av sm');av.setAttribute('aria-hidden','true');who.append(av,document.createTextNode(member(d,r.assignee_id)));
     const st=E('td');st.append(E('span',STATUS[r.status]||r.status,'tv-status '+(r.status||'')));

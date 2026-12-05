@@ -183,7 +183,6 @@ const R={
   // pipeline stages, the members and the lead sources, so those rows are read here first (the CRM records are not).
   // «Valuta» (api/_sales_workspace_settings.js, migration sales 021): the currency the whole workspace works in.
   if(PRODUCT)out.append(await planCard());
-  out.append(await currencyCard(manage));
   const Ru=root.RadixCrmRules;
   const auto=card('Automazioni',Ru&&Ru.settingsPanel?undefined:'Le regole che propongono attività e bozze email nel CRM (trattative ferme, ticket urgenti, preventivi accettati…). Cosa propongono oggi e «Applica» sono in Attività › Automazioni.',Ru&&Ru.settingsPanel?'st-mount':undefined);
   const aa=E('div',undefined,'st-actions');aa.append(A('Apri Attività › Automazioni','/radix-sales.html#tasks','st-btn'));
@@ -202,6 +201,11 @@ const R={
   const defs=await X.load(true);list.replaceChildren();
   for(const [entity,label] of [['companies','Aziende'],['contacts','Contatti']]){const f=X.of(defs,entity),box=E('div',undefined,'st-field-group');box.append(E('strong',label));
    if(!f.length)box.append(E('span','Nessun campo aggiunto.','st-sub'));else{const ul=E('ul');for(const x of f)ul.append(E('li',x.label));box.append(ul)}list.append(box)}
+ },
+ // «Valuta» (Francesco, 5/12): its own entry, so it is found at once (the English clients work in pounds).
+ async valuta(out){
+  await workspaces();if(needWorkspace(out))return;
+  out.append(await currencyCard(C.canManage(role())));
  },
  // «Dati CRM» (Francesco, 17/11): the CRM's own data pages, out of the Sales menu and reachable from here.
  async dati(out){
@@ -228,35 +232,35 @@ async function currencyCard(manage){
  if(!manage||pending){c.append(E('p','Valuta: '+label(current),'st-strong'));c.append(E('p',pending?'La scelta della valuta si attiva con l’aggiornamento dell’archivio (migrazione sales 021).':'La valuta la cambiano owner e admin.','st-note'));return c}
  const l=E('label','Valuta del workspace','st-label'),sel=E('select');sel.id='st-currency';sel.setAttribute('data-i18n-skip','');
  for(const code of codes){const o=E('option',label(code));o.value=code;if(code===current)o.selected=true;sel.append(o)}
- l.append(sel);const msg=E('p','','st-note');msg.setAttribute('role','status');
- const save=B('Salva la valuta',async()=>{if(S.busy||sel.value===current)return;S.busy=true;save.disabled=true;msg.textContent='Salvataggio…';
-  try{const d=await api('workspace_settings',{body:{workspace:S.workspace,entity:'workspace_settings',action:'update',data:{currency:sel.value}}});current=(d.settings&&d.settings.currency)||sel.value;msg.textContent='Valuta salvata: '+label(current)+'.';if(rememberCurrency(current))setTimeout(()=>location.reload(),600)}
-  catch(e){msg.textContent=e.message||String(e)}finally{S.busy=false;save.disabled=false}},'st-btn st-primary');
- const a=E('div',undefined,'st-actions');a.append(save);c.append(l,a,msg);
- // A currency picked but not saved: say so, because the second-currency list below still follows the saved one.
- sel.addEventListener('change',()=>{msg.textContent=sel.value===current?'':'Premi «Salva la valuta» per confermare: poi qui sotto scegli la seconda valuta.'});
+ l.append(sel);
  // Second currency and default exchange rate (migration sales 025, sales/crm-fx.js): for who buys in one currency and
  // sells in another. Each opportunity then shows both amounts; the rate saved on an opportunity is not rewritten.
- if(st.fx_pending){c.append(E('p','La seconda valuta con il cambio si attiva con l’aggiornamento dell’archivio (migrazione sales 025).','st-note'));return c}
- const exact=t=>{const x=E('span',t);x.setAttribute('data-i18n-skip','');return x};
- c.append(E('p','Seconda valuta e cambio','st-strong'),E('p','Se compri in una valuta e vendi in un’altra: ogni opportunità ha i due importi, scrivi l’uno e l’altro si calcola. Il cambio lo fissi tu qui e puoi cambiarlo quando vuoi; quello già salvato sulle opportunità resta com’era.','st-note'));
+ // One form and one button: the second list follows the currency picked above, saved or not (pounds first, euro second).
+ const fx=!st.fx_pending,exact=t=>{const x=E('span',t);x.setAttribute('data-i18n-skip','');return x};
  const l2=E('label','Seconda valuta','st-label'),sel2=E('select');sel2.id='st-currency2';sel2.setAttribute('data-i18n-skip','');
- const none=E('option','—');none.value='';sel2.append(none);
- for(const code of codes){if(code===current)continue;const o=E('option',label(code));o.value=code;if(code===st.second_currency)o.selected=true;sel2.append(o)}
- l2.append(sel2);
+ const fill=()=>{const keep=sel2.options.length?sel2.value:(st.second_currency||'');sel2.replaceChildren();const none=E('option','Nessuna');none.value='';sel2.append(none);
+  for(const code of codes){if(code===sel.value)continue;const o=E('option',label(code));o.value=code;if(code===keep)o.selected=true;sel2.append(o)}};
+ fill();l2.append(sel2);
  const l3=E('label',undefined,'st-label'),unit=exact(''),rate=E('input');rate.id='st-rate';rate.type='text';rate.inputMode='decimal';rate.autocomplete='off';rate.placeholder=I&&I.en?'1.15':'1,15';
  rate.value=st.exchange_rate?(I&&I.en?String(st.exchange_rate):String(st.exchange_rate).replace('.',',')):'';
- const drawUnit=()=>{unit.textContent=sel2.value?' (1 '+current+' = … '+sel2.value+')':''};drawUnit();sel2.addEventListener('change',drawUnit);
- l3.append('Cambio predefinito',unit,rate);
- const msg2=E('p','','st-note');msg2.setAttribute('role','status');
- const save2=B('Salva seconda valuta e cambio',async()=>{if(S.busy)return;
+ const drawUnit=()=>{unit.textContent=sel2.value?' (1 '+sel.value+' = … '+sel2.value+')':'';l3.hidden=!sel2.value};
+ l3.append('Cambio',unit,rate);drawUnit();
+ sel.addEventListener('change',()=>{fill();drawUnit()});sel2.addEventListener('change',drawUnit);
+ const msg=E('p','','st-note');msg.setAttribute('role','status');
+ const save=B('Salva',async()=>{if(S.busy)return;
   const raw=rate.value.trim().replace(/\s/g,'').replace(',','.'),n=raw?Number(raw):null;
-  if(sel2.value&&(n===null||!/^\d+(\.\d+)?$/.test(raw)||!(n>0))){msg2.textContent='Scrivi il cambio: un numero maggiore di zero, ad esempio 1,15.';rate.focus();return}
-  S.busy=true;save2.disabled=true;msg2.textContent='Salvataggio…';
-  try{const d=await api('workspace_settings',{body:{workspace:S.workspace,entity:'workspace_settings',action:'update',data:{second_currency:sel2.value||null,exchange_rate:sel2.value?n:null}}});st=d.settings||st;
-   msg2.textContent=st.second_currency?'Salvato. Da ora le opportunità hanno anche l’importo nella seconda valuta.':'Salvato: una sola valuta.'}
-  catch(e){msg2.textContent=e.message||String(e)}finally{S.busy=false;save2.disabled=false}},'st-btn st-primary');
- const a2=E('div',undefined,'st-actions');a2.append(save2);c.append(l2,l3,a2,msg2);return c;
+  if(fx&&sel2.value&&(n===null||!/^\d+(\.\d+)?$/.test(raw)||!(n>0))){msg.textContent='Scrivi il cambio: un numero maggiore di zero, ad esempio 1,15.';rate.focus();return}
+  const data={};if(sel.value!==current)data.currency=sel.value;
+  if(fx){data.second_currency=sel2.value||null;data.exchange_rate=sel2.value?n:null}
+  if(!Object.keys(data).length)return;
+  S.busy=true;save.disabled=true;msg.textContent='Salvataggio…';
+  try{const d=await api('workspace_settings',{body:{workspace:S.workspace,entity:'workspace_settings',action:'update',data}});st=d.settings||st;current=st.currency||sel.value;
+   msg.textContent=st.second_currency?'Salvato. Le opportunità hanno anche l’importo nella seconda valuta.':'Salvato: una sola valuta.';if(rememberCurrency(current))setTimeout(()=>location.reload(),600)}
+  catch(e){msg.textContent=e.message||String(e)}finally{S.busy=false;save.disabled=false}},'st-btn st-primary');
+ const a=E('div',undefined,'st-actions');a.append(save);c.append(l);
+ if(fx)c.append(E('p','Se compri in una valuta e vendi in un’altra, scegli anche la seconda: ogni opportunità ha i due importi, scrivi l’uno e l’altro si calcola. Il cambio lo fissi tu e puoi cambiarlo quando vuoi; quello già salvato sulle opportunità resta com’era.','st-note'),l2,l3);
+ else c.append(E('p','La seconda valuta con il cambio si attiva con l’aggiornamento dell’archivio (migrazione sales 025).','st-note'));
+ c.append(a,msg);return c;
 }
 // Sales Orbis: the plan of the workspace (api/_sales_plan.js), read only; it is changed by whoever sells it.
 const PLAN_TEXT={prova:['Prova','Tutto incluso, Copilota e Lead Intelligence compresi, per il periodo di prova.'],

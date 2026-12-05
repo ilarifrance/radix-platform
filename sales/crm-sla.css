@@ -17,3 +17,13 @@
 .crm-sla-table input{width:6em;max-width:100%}
 .crm-sla-business{display:flex;gap:6px;align-items:flex-start;font-size:13px}
 #tickets .card[hidden]{display:none}
+/* The panel keeps its own compact shape whatever the page says about tables, inputs and checkboxes. */
+.crm-sla-body{max-width:560px}
+#tickets .crm-sla-table{width:auto;min-width:0;table-layout:auto}
+#tickets .crm-sla-table th{font-size:12px;font-weight:600;color:var(--kb-muted,#6b6880);padding-right:28px}
+#tickets .crm-sla-table td{padding:4px 28px 4px 0;text-transform:capitalize}
+#tickets .crm-sla-table input{width:84px;min-height:36px;padding:4px 8px;text-align:right}
+#tickets .crm-sla-business{align-items:center;gap:8px;display:flex;width:auto;margin:2px 0}
+#tickets .crm-sla-business input[type=checkbox]{flex:none;width:16px;height:16px;min-height:0;min-width:0;margin:0;padding:0;appearance:auto}
+#tickets .crm-sla-body .actions button{min-height:36px;font-size:13px}
+.crm-sla-bar label{white-space:nowrap}

@@ -86,3 +86,9 @@
 .an-tabs a{padding:8px 14px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--crm-muted);font-weight:600;font-size:14px;text-decoration:none}
 .an-tabs a:hover{color:var(--crm-text)}
 .an-tabs a[aria-current="page"]{color:var(--crm-accent);border-bottom-color:var(--crm-accent)}
+
+/* Sales Orbis: Cruscotto and Report share one header (title «Analisi», no subtitle), so nothing moves between the tabs. */
+html.crm-solo #analytics>.row:first-child>h2[data-an]::after{content:none}
+html.crm-solo #analytics>nav.an-tabs,html.crm-solo #report>nav.an-tabs{margin:0 0 16px;padding:0;border:0;border-bottom:1px solid var(--crm-line);background:none;box-shadow:none;border-radius:0}
+html.crm-solo .rp-intro{display:none}
+html[data-rx-view="analytics"] #content>aside.reminder{display:none}
