@@ -119,3 +119,7 @@ html[data-product] .sx-brand:hover,html[data-product] .sx-brand:focus,html[data-
 html[data-product] a.sx-link.sx-off{opacity:1;flex-wrap:wrap;row-gap:0!important}
 html[data-product] a.sx-link .sx-badge{flex:0 0 100%;margin:-3px 0 0 35px;padding:0;border:0;background:none;color:var(--crm-accent,#5b2be0);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.4;opacity:.9}
 @media (max-width:900px){html[data-product] a.sx-link.sx-off{flex-wrap:nowrap}html[data-product] a.sx-link .sx-badge{flex:none;margin:0 0 0 2px}}
+/* Sales Orbis: the product's mark (sales/icons/sales-orbis.svg) beside the name, name set tight like the logo. */
+html[data-product] .sx-side .sx-brand,html[data-product] #navigation>.sx-brand{padding-left:50px!important;min-height:36px;letter-spacing:-.01em!important;font-weight:800!important;font-size:20px!important;background:url(/sales/icons/sales-orbis.svg) 8px 0/36px 36px no-repeat!important}
+html[data-product] .sx-brand small{letter-spacing:.18em!important;margin-top:5px!important}
+@media (max-width:900px){html[data-product] .sx-side .sx-brand,html[data-product] #navigation>.sx-brand{padding-left:36px!important;min-height:28px;line-height:28px!important;font-size:16px!important;background-size:28px 28px!important;background-position:2px 0!important}}
