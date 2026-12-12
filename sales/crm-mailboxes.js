@@ -95,12 +95,12 @@ function panel(){
    if(await save('add',data,'Casella «'+label.value.trim()+'» salvata. Usa «Prova invio» per verificarla.'))pass.value='';
   },'primary');
   const msB=B('Collega con Microsoft 365',async()=>{
-   if(!label.value.trim()){app().error('Scrivi il nome della casella.');return}
+   if(!label.value.trim())label.value='Microsoft 365';
    let r;if(!await run('Apro Microsoft…',async()=>{const data={label:label.value,daily_limit:Number(limit.value)};if(fromName.value.trim())data.from_name=fromName.value;r=(await post('mailboxes','oauth_start',data)).rows[0]}))return;
    if(r&&r.oauth_url)location.href=r.oauth_url;
   },'primary');
   const goB=B('Collega con Google',async()=>{
-   if(!label.value.trim()){app().error('Scrivi il nome della casella.');return}
+   if(!label.value.trim())label.value='Google';
    let r;if(!await run('Apro Google…',async()=>{const data={label:label.value,daily_limit:Number(limit.value),provider:'google'};if(fromName.value.trim())data.from_name=fromName.value;r=(await post('mailboxes','oauth_start',data)).rows[0]}))return;
    if(r&&r.oauth_url)location.href=r.oauth_url;
   },'primary');
