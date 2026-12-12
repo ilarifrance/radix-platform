@@ -10,7 +10,9 @@
 // archive without them sees «not mine by owner» instead of an «undefined column» error.
 const core=require('../sales/crm-visibility-core.js');
 const ROLES=core.RESTRICTED.map(r=>"'"+r+"'").join(',');
-const restricted=(w,u)=>`EXISTS(SELECT 1 FROM sales_memberships v_m JOIN sales_segments v_s ON v_s.workspace_id=v_m.workspace_id AND lower(btrim(v_s.name))='${core.RESERVED}' WHERE v_m.workspace_id=${w} AND v_m.user_id=${u} AND v_m.role IN(${ROLES}) AND v_s.filters->'visibility'->>'ownOnly'='true')`;
+const switched=(w,u)=>`EXISTS(SELECT 1 FROM sales_memberships v_m JOIN sales_segments v_s ON v_s.workspace_id=v_m.workspace_id AND lower(btrim(v_s.name))='${core.RESERVED}' WHERE v_m.workspace_id=${w} AND v_m.user_id=${u} AND v_m.role IN(${ROLES}) AND v_s.filters->'visibility'->>'ownOnly'='true')`;
+// Own records only: the workspace switch above, or the caller's profile (api/_sales_profiles.js, «Vedere i record di tutti» off).
+const restricted=(w,u)=>`(${switched(w,u)} OR ${require('./_sales_profiles').ownOnly(w,u)})`;
 const opt=(a,col)=>`(to_jsonb(${a})->>'${col}')::integer`;
 const RULES={
  opportunities:(a,u)=>`(${a}.owner_id=${u} OR ${a}.created_by=${u})`,

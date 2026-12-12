@@ -22,6 +22,7 @@ const docs=require('./_sales_documents');
 const customFields=require('./_sales_custom_fields');
 const wsSettings=require('./_sales_workspace_settings');
 const reminders=require('./_sales_reminders');
+const profiles=require('./_sales_profiles');
 const billing=require('./_sales_billing');
 const plans=require('./_sales_plan');
 const {isProductRequest}=require('./_product');
@@ -287,6 +288,9 @@ function createHandler({getSessionUser,getStore}){
    // Sales Orbis plans: on the product, Lead Intelligence only with «prova» or «extreme»; monthly limits per user (api/_sales_plan.js).
    const onProduct=isProductRequest(req,process.env);
    {const locked=await plans.gate(c.entity,c.workspace,{sql:store.sql,product:onProduct});if(locked)fail(locked[0],locked[1]);}
+   // Profili e permessi (sales/crm-profiles-core.js): what the caller's profile may open and do. Owners/admins: everything.
+   const profile=store.hidden?await profiles.load(store.sql,c.workspace,user.uid,membership.role):profiles.FULL; // store.hidden: every real store has it, test doubles of other features do not
+   {const no=profiles.check(profile,c,req.method);if(no)fail(403,no);}
    // A trial that has ended: the workspace stays readable, every change waits for a plan (buying one stays possible).
    if(req.method==='POST'&&!c.billing&&await plans.readOnly(store.sql,c.workspace,{product:onProduct}))fail(402,plans.TRIAL_OVER);
    const meter=req.method==='POST'&&(c.mailq||c.finder)?await plans.meter(store.sql,{workspace:c.workspace,user:user.uid,product:onProduct}):null;
@@ -345,7 +349,7 @@ function createHandler({getSessionUser,getStore}){
    }
    if(c.customFields)return res.status(200).json({rows:await store.customFields.read(c,user.uid)});
    if(c.documents)return res.status(200).json({rows:await store.documents.read(c,user.uid),limit:500,offset:c.offset});
-   return res.status(200).json({rows:await (c.entity==='lead_lists'?store.leadLists.read(c,user.uid):c.entity==='lead_contact_jobs'?store.leadContactJobs.read(c,user.uid):c.entity==='lead_growth_projects'?store.growthProjects.read(c,user.uid):store.read(c,user.uid)),limit:Number.isSafeInteger(c.limit)&&c.limit>=1&&c.limit<=500?c.limit:100,offset:c.offset});
+   return res.status(200).json({rows:profiles.mask(profile,await (c.entity==='lead_lists'?store.leadLists.read(c,user.uid):c.entity==='lead_contact_jobs'?store.leadContactJobs.read(c,user.uid):c.entity==='lead_growth_projects'?store.growthProjects.read(c,user.uid):store.read(c,user.uid))),limit:Number.isSafeInteger(c.limit)&&c.limit>=1&&c.limit<=500?c.limit:100,offset:c.offset});
  }catch(e){
    if(e.code==='22023'&&e.message==='invalid field')return res.status(400).json({error:'Campi non ancora disponibili in questo archivio: serve l’ultima migrazione sales (da approvare). Gli altri campi si salvano lasciando vuoti quelli nuovi.'});
    if(e.code==='23514'&&e.message==='already converted')return res.status(409).json({error:'Questo lead è già stato convertito: ricarica i dati.'});

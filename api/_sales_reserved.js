@@ -5,12 +5,13 @@
 // «__sla__» filters={sla:{…}} (sales/crm-sla-core.js); «__visibilita__» filters={visibility:{ownOnly}} (sales/crm-visibility-core.js,
 // enforced by api/_sales_visibility.js); «__trova_email__» filters={email_finder:{order:[…]}} (sales/crm-email-finder-core.js:
 // which paid «Trova email» providers run, in which order).
-const rulesCore=require('../sales/crm-rules-core.js'),slaCore=require('../sales/crm-sla-core.js'),visCore=require('../sales/crm-visibility-core.js'),finderCore=require('../sales/crm-email-finder-core.js');
+const rulesCore=require('../sales/crm-rules-core.js'),slaCore=require('../sales/crm-sla-core.js'),visCore=require('../sales/crm-visibility-core.js'),finderCore=require('../sales/crm-email-finder-core.js'),profilesCore=require('../sales/crm-profiles-core.js');
 const plain=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const RESERVED=Object.freeze({
  [rulesCore.RESERVED]:Object.freeze({key:'rules',error:v=>{const r=rulesCore.validateSet(v);return r.ok?null:r.error||'formato non previsto.'},invalid:'Regole non valide: ',what:'alle regole di automazione',edit:'le regole di automazione'}),
  [slaCore.RESERVED]:Object.freeze({key:'sla',error:v=>slaCore.error(v),invalid:'Scadenze SLA non valide: ',what:'alle scadenze SLA',edit:'le scadenze SLA'}),
  [visCore.RESERVED]:Object.freeze({key:'visibility',error:v=>visCore.error(v),invalid:'Visibilità non valida: ',what:'alla visibilità dei record',edit:'la visibilità dei record'}),
+ [profilesCore.RESERVED]:Object.freeze({key:profilesCore.KEY,error:v=>profilesCore.error(v),invalid:'Profili non validi: ',what:'ai profili e permessi',edit:'i profili e i permessi'}),
  [finderCore.RESERVED]:Object.freeze({key:finderCore.KEY,error:v=>finderCore.settingsError(v),invalid:'Ordine dei servizi «Trova email» non valido: ',what:'all’ordine dei servizi «Trova email»',edit:'l’ordine dei servizi «Trova email»'})});
 const NAMES=Object.freeze(Object.keys(RESERVED));
 const byName=n=>typeof n==='string'&&Object.hasOwn(RESERVED,n.trim().toLowerCase())?n.trim().toLowerCase():null;
