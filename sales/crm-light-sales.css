@@ -291,7 +291,7 @@ details.crm-campaigns>summary,details.crm-automations>summary,details.crm-dedupe
 .tv-tag{flex:0 1 auto;min-width:0;max-width:42%;overflow:hidden;text-overflow:ellipsis}
 .tv-recall-row>div{min-width:0}
 .tv-recall-row b,.tv-recall-row small{overflow-wrap:anywhere}
-@media(max-width:600px){.tv-tabs button{padding:8px 12px;font-size:14px}.tv-tabs .tv-kanban{border-left:0}.row>.crm-tools>label{white-space:normal}}
+@media(max-width:600px){.tv-tabs button{padding:8px 12px;font-size:14px;flex:1 0 auto;min-width:max-content;white-space:nowrap}.tv-tabs .tv-kanban{border-left:0}.row>.crm-tools>label{white-space:normal}}
 
 /* Scheda del record and «Primi passi» (sales/crm-record.css, PR #118): light values for its --crx-* tokens.
    "html:root" outranks its plain ":root" block whatever the load order. */
@@ -397,3 +397,5 @@ html.crm-solo #companies>form.name-search,html.crm-solo #contacts>form.name-sear
 /* Trial about to end (sales.js trialNotice): one line above the page. */
 html.crm-solo aside.crm-trial{margin:0 0 12px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-color:var(--crm-err);font-size:14px}
 html.crm-solo aside.crm-trial a{font-weight:600}
+/* Phone: the tabs of «Attività» go on two rows instead of being squeezed one over the other. */
+@media(max-width:600px){.tv-simple .tv-tabs{flex-wrap:wrap}.tv-simple .tv-tabs .tv-kanban{margin-left:0}}

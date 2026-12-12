@@ -55,3 +55,13 @@ test('Sales Orbis plans without Lead Intelligence: the lead step stays in the CR
  assert.equal(steps({leads:[{id:1}]},{lead:false}).find(x=>x.id==='lead').done,true);
  assert.equal(steps({}).find(x=>x.id==='lead').href,'/lead-intelligence.html','default: Lead Intelligence');
 });
+test('plans without Campagne (the trial too): the last step is the first activity, so the list can reach 100%',()=>{
+ const P={id:'p1',kind:'opportunity'},d={processes:[P],stages:[{process_id:'p1'}],companies:[{}],contacts:[{}],opportunities:[{}],leads:[{}],tasks:[{}]};
+ const s=steps(d,{lead:false,campaigns:false,product:true});
+ assert.deepEqual(s.map(x=>x.id),['pipeline','company','contact','opportunity','lead','task']);
+ assert.equal(progress(s).complete,true);
+ assert.equal(steps({},{campaigns:false}).find(x=>x.id==='task').href,'#tasks');
+ const G=require('../sales/crm-guide-core.js'),gs=G.groups(d,{steps},{lead:false,campaigns:false,product:true});
+ assert.equal(G.progress(gs).complete,true,'the guide too');
+ assert.equal(G.MORE.find(m=>m.id==='team').href,'/impostazioni.html?area=sales#membri');
+});

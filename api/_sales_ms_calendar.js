@@ -34,7 +34,8 @@ async function busy(sql,{workspace,user,from,to,env=process.env,fetchImpl=fetch}
   const a=await access(sql,{workspace,user,env,fetchImpl});if(!a)return null;
   prov=a.provider;
   if(!a.token)return {rows:[],source:{id:prov,status:'reconnect',address:a.address}};
-  const rows=await within(a.api.listEvents(a.token,{from,to},fetchImpl),TIMEOUT);
+  // Events this CRM wrote for its own tasks and meetings are already on the page as such: not a second time as «Occupato».
+  const rows=(await within(a.api.listEvents(a.token,{from,to},fetchImpl),TIMEOUT)).filter(r=>!r.own).map(({own,...r})=>r);
   return {rows,source:{id:prov,status:'ok',address:a.address}};
  }catch(e){return {rows:[],source:{id:prov,status:e&&e.code==='EREAD'?'reconnect':'error'}}}
 }

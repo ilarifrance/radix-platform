@@ -284,3 +284,10 @@ test('Italian page on the product: date words stay Italian (only the English pag
   assert.equal(it.t('venerdì 4 dicembre 2026'), 'venerdì 4 dicembre 2026');
   assert.equal(I.compile({}, []).t('venerdì 4 dicembre 2026'), 'Friday 4 December 2026');
 });
+test('English: «mar» before a day number is Tuesday, after one is March; one open opportunity; list counters', () => {
+  assert.equal(T.tr('mar 15/12'), 'Tue 15/12');
+  assert.equal(T.tr('15 mar 2026'), '15 Mar 2026');
+  assert.equal(T.tr('1 opportunità aperte'), '1 open opportunity');
+  assert.equal(T.tr('2 contatti su 50 caricati · Ordinati per Nome'), '2 contacts of 50 loaded · Sorted by Name');
+  assert.equal(T.tr('Scegli Avanzato'), 'Choose Advanced');
+});

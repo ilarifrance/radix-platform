@@ -66,9 +66,9 @@ async function graphSend(accessToken,method,path,body,fetchImpl){
 const utc=x=>{const t=Date.parse(String(x?.dateTime||'')+(/[zZ]|[+-]\d\d:?\d\d$/.test(String(x?.dateTime||''))?'':'Z'));return Number.isFinite(t)?t:null};
 // Events between from and to (ms), as busy intervals: {start,end,allDay,summary}. Cancelled and «free» ones are left out.
 async function listEvents(accessToken,{from,to},fetchImpl=fetch){
- const q=new URLSearchParams({startDateTime:new Date(from).toISOString(),endDateTime:new Date(to).toISOString(),$select:'subject,start,end,isAllDay,showAs,isCancelled',$orderby:'start/dateTime',$top:'500'});
+ const q=new URLSearchParams({startDateTime:new Date(from).toISOString(),endDateTime:new Date(to).toISOString(),$select:'subject,start,end,isAllDay,showAs,isCancelled',$orderby:'start/dateTime',$top:'500',$expand:"singleValueExtendedProperties($filter=id eq '"+CAL_PROP+"')"});
  const j=await graphSend(accessToken,'GET','/me/calendarView?'+q.toString(),null,(u,o)=>fetchImpl(u,{...o,headers:{...o.headers,Prefer:'outlook.timezone="UTC"'}}));
- const out=[];for(const e of Array.isArray(j.value)?j.value:[]){if(e.isCancelled||e.showAs==='free')continue;const start=utc(e.start),end=utc(e.end);if(start==null||end==null||!(end>start))continue;out.push({start,end,allDay:!!e.isAllDay,summary:String(e.subject||'').slice(0,200)})}
+ const out=[];for(const e of Array.isArray(j.value)?j.value:[]){if(e.isCancelled||e.showAs==='free')continue;const start=utc(e.start),end=utc(e.end);if(start==null||end==null||!(end>start))continue;out.push({start,end,allDay:!!e.isAllDay,summary:String(e.subject||'').slice(0,200),own:Array.isArray(e.singleValueExtendedProperties)&&e.singleValueExtendedProperties.some(x=>x&&x.id===CAL_PROP)})}
  return out}
 async function findEvent(accessToken,key,fetchImpl=fetch){
  const q=new URLSearchParams({$filter:"singleValueExtendedProperties/Any(ep: ep/id eq '"+CAL_PROP+"' and ep/value eq '"+String(key).replace(/'/g,"''")+"')",$select:'id',$top:'1'});

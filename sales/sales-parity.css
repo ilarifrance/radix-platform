@@ -304,7 +304,7 @@ html.pv-on #dashboard>.row:first-child>h2::after{content:"La tua vista operativa
 html.tv-on:not(.tv-kanban) #tasks>:not(.row):not(.tv){display:none}
 html.tv-on #tasks>.row:first-child>h2::after{content:"Focus, pianifica e porta a termine ciò che conta.";display:block;font-size:14px;font-weight:400;letter-spacing:0;color:#9fbdc0;margin-top:6px}
 .tv{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start;margin-bottom:18px}
-.tv-main{display:grid;gap:16px;min-width:0}
+.tv-main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .tv-panel,.tv-kpi,.tv-rail,.tv-tabs{background:linear-gradient(160deg,#0a2a33f0,#061b25f2);border:1px solid #1f5a5c;border-radius:14px;box-shadow:0 14px 34px #0005}
 .tv-tabs{display:flex;padding:6px;gap:4px;overflow-x:auto}
 .tv-tabs button{flex:1 0 auto;min-height:46px;border:0;background:transparent;border-radius:10px;font-size:15px;display:flex;gap:10px;align-items:center;justify-content:center;color:#d6efea;padding:8px 18px}
@@ -384,7 +384,7 @@ td.late{color:#ff8f80}
 .tv-quick h4{margin:0 0 4px;font-size:15px;font-weight:500}
 .tv-quick a,.tv-quick button{display:block;text-align:left;padding:11px 14px;border:1px solid #1f4f55;border-radius:10px;background:#0a2833;color:#e8f8f5;text-decoration:none;font-size:13px;min-height:0}
 .tv-quick a:hover,.tv-quick button:hover{border-color:#3fe8bd}
-@media(max-width:1350px){.tv{grid-template-columns:1fr}.tv-rail{position:static}}
+@media(max-width:1350px){.tv{grid-template-columns:minmax(0,1fr)}.tv-rail{position:static}}
 @media(max-width:1000px){.tv-kpis{grid-template-columns:1fr 1fr}.tv-two{grid-template-columns:1fr}.tv-table table{font-size:13px}.tv-table th:nth-child(5),.tv-table td:nth-child(5),.tv-table th:nth-child(2),.tv-table td:nth-child(2){display:none}}
 @media(max-width:600px){.tv-kpis{grid-template-columns:1fr}.tv-table th:nth-child(4),.tv-table td:nth-child(4){display:none}.tv-tag{display:none}}
 
@@ -606,3 +606,5 @@ details.crm-dedupe[open]>summary{border-bottom:1px solid #18444a}
 .crm-playbook{margin-top:10px;padding:10px 12px;border:1px solid #1f5a5c;border-radius:10px;background:#0b2a2e;font-size:13px}
 .crm-playbook ol{margin:6px 0 8px;padding-left:20px}.crm-playbook li{margin:3px 0}.crm-playbook li.done{color:#6f9496}
 .crm-playbook p.muted{font-size:11px;margin:6px 0 0}
+/* Phone: the tabs of «Attività» wrap on two rows and the table stays inside the screen (no sideways scroll of the page). */
+@media(max-width:600px){.tv-tabs{flex-wrap:wrap;overflow-x:visible}.tv-tabs button{flex:1 1 auto;min-height:40px;padding:6px 10px;gap:6px}.tv-tabs .tv-kanban{border-left:0;border-radius:10px}.tv-table{overflow-x:auto}.tv-head{flex-wrap:wrap}}

@@ -18,14 +18,14 @@ const rel=d=>{const D=window.RadixCrmDates,n=Math.round((Date.parse(D.dayOf(+d)+
 const PRI={urgent:['Urgente','alta'],high:['Alta','alta'],normal:['Normale','norm'],medium:['Media','media'],low:['Bassa','bassa']};
 const STATUS={todo:'Da svolgere',doing:'In corso',done:'Completata'};
 const initials=t=>String(t||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('');
-const TABS=[['today','Oggi'],['week','Questa settimana'],['due','In scadenza'],['nodate','Senza data'],['done','Completate']];
+const TABS=[['today','Oggi'],['week','Questa settimana'],['due','Scadute'],['nodate','Senza data'],['done','Completate']];
 const state={tab:'today',kanban:false,picked:false};
 const EMPTY={today:'Niente in programma per oggi.',week:'Niente in programma nei prossimi 7 giorni.',due:'Nessuna attività scaduta: sei in regola.',nodate:'Nessuna attività senza data.',done:'Nessuna attività completata.'};
 
 function groups(d){const now=t0(),open=d.tasks.filter(t=>t.status!=='done');
   const inRange=(t,a,b)=>{const x=dd(t.due_at);return x&&+x>=a&&+x<b};
   const end=window.RadixCrmDates.dayEnd(Date.now());
-  return{open,today:open.filter(t=>inRange(t,now,end)),week:open.filter(t=>inRange(t,now,now+7*DAY)),due:open.filter(t=>{const x=dd(t.due_at);return x&&+x<end}).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at))),
+  return{open,today:open.filter(t=>inRange(t,now,end)),week:open.filter(t=>inRange(t,now,now+7*DAY)),due:open.filter(t=>{const x=dd(t.due_at);return x&&+x<now}).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at))),
     nodate:open.filter(t=>!t.due_at),done:d.tasks.filter(t=>t.status==='done')}}
 window.RadixCrmTasksView={groups,rel,dd,recall,rail};
 const company=(d,id)=>d.companies.find(c=>c.id===id)?.name||'';
@@ -48,7 +48,7 @@ function kpis(d,g){const row=E('div',undefined,'tv-kpis');const all=d.tasks.leng
   const next=[...g.open].filter(t=>t.due_at&&+dd(t.due_at)>=Date.now()).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at)))[0];
   card('cal','Prossima attività',next?hm(dd(next.due_at)):'—',next?next.title+' · '+rel(dd(next.due_at)):'Nessuna in programma');
   card('target','Questa settimana',g.week.length,'attività aperte nei prossimi 7 giorni');
-  card('warn','In scadenza',g.due.length,g.due.length?'scadute o entro oggi':'Tutto in regola',undefined,g.due.length?'warn':'');
+  card('warn','Scadute',g.due.length,g.due.length?'da prima di oggi':'Tutto in regola',undefined,g.due.length?'warn':'');
   return row}
 
 function day(d,g){const p=E('section',undefined,'tv-panel tv-day');const h=E('div',undefined,'tv-head');h.append(E('h3','La mia giornata'));p.append(h);
@@ -90,7 +90,7 @@ function table(d,title,rows,opts){const p=E('section',undefined,'tv-panel tv-tab
 function rail(d,g){const r=E('aside',undefined,'tv-rail');const h=E('div',undefined,'tv-rail-head');h.append(E('span','✦','tv-spark'),E('h3','Briefing del giorno'));r.append(h);
   const high=g.today.filter(t=>t.priority==='high').length;const atRisk=d.opportunities.filter(o=>{if(!isOpen(o))return false;const x=dd(o.expected_close);return x&&+x<t0()+14*DAY&&!g.open.some(t=>t.opportunity_id===o.id)}).length;
   const pipe=d.opportunities.filter(isOpen).reduce((s,o)=>s+Number(o.amount_cents||0),0);
-  [['bulb',`Hai ${g.today.length} attività oggi, ${high} ad alta priorità`],['cal',`${g.due.length} attività scadute o in scadenza oggi`],['chart','Pipeline nel CRM: '+new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(pipe/100)],['clock',`${atRisk} trattative chiudono entro 14 giorni senza attività`]].forEach(([i,t])=>{const b=E('p',undefined,'tv-brief');b.append(E('span',undefined,'tv-ico '+i),E('span',t));r.append(b)});
+  [['bulb',`Hai ${g.today.length} attività oggi, ${high} ad alta priorità`],['cal',`${g.due.length} attività scadute`],['chart','Pipeline nel CRM: '+new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(pipe/100)],['clock',`${atRisk} trattative chiudono entro 14 giorni senza attività`]].forEach(([i,t])=>{const b=E('p',undefined,'tv-brief');b.append(E('span',undefined,'tv-ico '+i),E('span',t));r.append(b)});
   r.append(E('p','Numeri calcolati dai dati del CRM.','tv-note'));
   const q=E('div',undefined,'tv-quick');q.append(E('h4','Azioni rapide'));
   [['Nuova attività',()=>[...document.querySelectorAll('#tasks>.row button.primary')][0]?.click()],['Prepara email in Lead Intelligence','/lead-intelligence.html#email-studio'],['Apri il Copilota commerciale in Sales Orbit','/sales-orbit-higgsfield.html']].forEach(([t,a])=>{const el=typeof a==='string'?E('a',t):E('button',t);if(typeof a==='string')el.href=a;else{el.type='button';el.addEventListener('click',a)}q.append(el)});
@@ -113,7 +113,7 @@ async function render(){const sec=document.getElementById('tasks');if(!sec||!sec
   main.append(tabs);
   if(!state.kanban){if(!P){main.append(kpis(d,g));const two=E('div',undefined,'tv-two');two.append(day(d,g),recall(d));main.append(two)}
     // Overdue tasks stay on top of «Oggi» and «Questa settimana»; a task is never listed twice on the same screen.
-    const late=g.due.filter(t=>+dd(t.due_at)<t0());
+    const late=g.due;
     if(['today','week'].includes(state.tab)&&late.length)main.append(table(d,'Scadute',late,{warn:true,empty:''}));
     const label=TABS.find(x=>x[0]===state.tab)[1];main.append(table(d,state.tab==='done'?'Attività completate':'Attività · '+label.toLowerCase(),g[state.tab],{warn:state.tab==='due',empty:P?EMPTY[state.tab]:'Nessuna attività in questa vista.'}));
     // «Da richiamare» only when there is someone to call back.

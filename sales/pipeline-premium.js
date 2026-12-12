@@ -86,7 +86,7 @@ function clientName(row){const r=quick.rows;if(!r)return '';const co=r.companies
 const visible=()=>window.RadixCrmDivision&&quick.rows?window.RadixCrmDivision.rows('opportunities',state.deals,quick.rows):state.deals;
 function render(){
  const board=$('board');board.replaceChildren();const term=$('filter').value.toLocaleLowerCase('it');
- const filtered=visible().filter(d=>isOpen(d)&&(!state.processId||d.process_id===state.processId)&&(d.title||'').toLocaleLowerCase('it').includes(term));
+ const filtered=visible().filter(d=>isOpen(d)&&(!state.processId||d.process_id===state.processId)&&(!term||(d.title||'').toLocaleLowerCase('it').includes(term)||clientName(d).toLocaleLowerCase('it').includes(term)));state.term=term.trim();state.found=filtered.length;
  const visibleStages=state.stages.filter(stage=>!state.processId||stage.process_id===state.processId);
  for(const stage of visibleStages){const group=stageGroup(stage);const matching=filtered.filter(d=>d.stage_id===stage.id);const head=E('h2',stage.title||'Fase');head.setAttribute('data-i18n-ctx','stage');head.append(E('small',stageSummary(matching)));group.append(head);if(canWrite()){const add=E('button','+ Aggiungi','stage-add');add.type='button';add.title='Nuova opportunità in «'+(stage.title||'Fase')+'»';add.onclick=()=>openQuick(stage.id);group.append(add)}const list=E('div',undefined,'deals');matching.forEach(d=>list.append(dealCard(d)));if(!matching.length)list.append(E('small','Nessuna opportunità in questa fase.'));group.append(list);board.append(group)}
  const unassigned=filtered.filter(d=>!visibleStages.some(s=>s.id===d.stage_id));if(unassigned.length){const group=E('div',undefined,'stage');group.append(E('h2','Fase non disponibile'));const list=E('div',undefined,'deals');unassigned.forEach(d=>list.append(dealCard(d)));group.append(list);board.append(group)}
@@ -99,7 +99,7 @@ function render(){
 }
 function metrics(){
  const scoped=visible().filter(d=>!state.processId||d.process_id===state.processId),shown=scoped.filter(isOpen),oc=outcomeCounts(scoped);
- $('count').textContent=String(shown.length);const amounts=shown.filter(d=>Number.isSafeInteger(cents(d.amount_cents)));$('amount').textContent='€ '+moneyMinor(amounts.reduce((s,d)=>s+cents(d.amount_cents),0));$('amount-note').textContent=amounts.length+' trattative aperte';
+ $('count').textContent=state.term?state.found+' / '+shown.length:String(shown.length);const amounts=shown.filter(d=>Number.isSafeInteger(cents(d.amount_cents)));$('amount').textContent='€ '+moneyMinor(amounts.reduce((s,d)=>s+cents(d.amount_cents),0));$('amount-note').textContent=amounts.length+' trattative aperte';
  $('weighted').textContent='€ '+moneyMinor(weighted(shown,state.stages));
  const today=localDay();$('overdue').textContent=String(shown.filter(d=>typeof d.expected_close==='string'&&d.expected_close<today).length);
  let o=$('outcomes');if(!o){o=E('span');o.id='outcomes';$('count').parentElement.append(o)}o.textContent='Aperte · Vinte '+oc.won+' · Perse '+oc.lost;
@@ -245,5 +245,5 @@ function idle(msg){$('board').replaceChildren(E('div',msg,'empty'))}
 // The workspace last chosen in the CRM (radix.workspace, see sales.js), so every Sales page opens the same one.
 const wsMemo={get(){try{return localStorage.getItem('radix.workspace')||''}catch{return ''}},set(v){try{if(v)localStorage.setItem('radix.workspace',v)}catch{}}};
 async function init(){try{const rows=await api('workspaces');state.workspaces=rows;const sel=$('workspace');sel.replaceChildren();if(!rows.length){sel.append(E('option','Nessun workspace autorizzato'));$('status').textContent='Nessun workspace disponibile';idle('Nessun workspace CRM disponibile per questo account.');return}rows.forEach(w=>{const opt=E('option',w.name||w.id);opt.value=w.id;sel.append(opt)});sel.disabled=false;{const kept=wsMemo.get();if([...sel.options].some(o=>o.value===kept))sel.value=kept}state.workspace=sel.value;wsMemo.set(state.workspace);await load()}catch(e){error(e.message);$('status').textContent='Accesso non disponibile.';idle('Accesso al CRM non disponibile.')}}
-$('workspace').onchange=()=>{state.workspace=$('workspace').value;quick.rows=null;wsMemo.set(state.workspace);transitionKeys.clear();load()};$('reload').onclick=load;document.addEventListener('radix-division',()=>{metrics();render()});$('filter').oninput=render;$('process').onchange=()=>{state.processId=$('process').value;state.allChosen=!state.processId;metrics();render()};init();
+$('workspace').onchange=()=>{state.workspace=$('workspace').value;quick.rows=null;wsMemo.set(state.workspace);transitionKeys.clear();load()};$('reload').onclick=load;document.addEventListener('radix-division',()=>{metrics();render()});$('filter').oninput=()=>{render();metrics()};$('process').onchange=()=>{state.processId=$('process').value;state.allChosen=!state.processId;metrics();render()};init();
 })(typeof window!=='undefined'?window:globalThis);

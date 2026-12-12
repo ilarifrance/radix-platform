@@ -122,7 +122,7 @@ else{
   homeCollect:['close-overdue Chiude ieri: Chiusura prevista il 24 ott, ancora aperta (1 giorno fa).','close-soon Chiude oggi: Chiude il 25 ott (oggi) e non ha attività aperte.',
    'task-due Ieri sera: Scaduta da 1 giorno, assegnata a te.','task-due Stanotte: Scaduta oggi, assegnata a te.','task-due Stasera: In scadenza oggi, assegnata a te.'],
   tasksRel:['Oggi','Oggi','Oggi','Domani'],
-  tasksGroups:{today:['t2','t3'],due:['t1','t2','t3']},
+  tasksGroups:{today:['t2','t3'],due:['t1']},
   listAgo:'25/10/2025',
   listCells:['25/10/2026, 00:30','25/10/2026','00:30'],
   dates:['2026-10-25 0 25/10/2026 00:30 00:30 2026-10-24T22:00:00.000Z 2026-10-25T23:00:00.000Z','2026-10-25 0 25/10/2026 01:30 01:30 2026-10-24T22:00:00.000Z 2026-10-25T23:00:00.000Z',

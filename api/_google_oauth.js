@@ -53,9 +53,9 @@ const KEY='salesRecord';
 const when=x=>{if(x&&x.dateTime){const t=Date.parse(x.dateTime);return Number.isFinite(t)?t:null}if(x&&/^\d{4}-\d\d-\d\d$/.test(String(x.date||''))){return Date.parse(x.date+'T00:00:00Z')}return null};
 // Events between from and to (ms), as busy intervals: {start,end,allDay,summary}. Cancelled and «free» ones are left out.
 async function listEvents(accessToken,{from,to},fetchImpl=fetch){
- const q=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'500',fields:'items(status,transparency,summary,start,end)'});
+ const q=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'500',fields:'items(status,transparency,summary,start,end,extendedProperties/private)'});
  const j=await api(accessToken,'GET',EVENTS+'?'+q.toString(),null,fetchImpl,'calendar');
- const out=[];for(const e of Array.isArray(j.items)?j.items:[]){if(e.status==='cancelled'||e.transparency==='transparent')continue;const start=when(e.start),end=when(e.end);if(start==null||end==null||!(end>start))continue;out.push({start,end,allDay:!!(e.start&&e.start.date),summary:String(e.summary||'').slice(0,200)})}
+ const out=[];for(const e of Array.isArray(j.items)?j.items:[]){if(e.status==='cancelled'||e.transparency==='transparent')continue;const start=when(e.start),end=when(e.end);if(start==null||end==null||!(end>start))continue;out.push({start,end,allDay:!!(e.start&&e.start.date),summary:String(e.summary||'').slice(0,200),own:!!(e.extendedProperties&&e.extendedProperties.private&&e.extendedProperties.private[KEY])})}
  return out}
 // The event written for a CRM record carries «tasks:<id>» / «interactions:<id>» in a private property: no column needed.
 async function findEvent(accessToken,key,fetchImpl=fetch){
