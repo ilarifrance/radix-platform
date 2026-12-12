@@ -35,7 +35,12 @@
   }
   function watch(id, error) {
     const n = document.getElementById(id); if (!n) return;
-    const read = () => { if (error && n.hidden) { if (box && box.dataset.kind === 'error') hide(); return; } show(n.textContent, error); };
+    // In English the text on the page is already translated: the quiet messages are recognised from their Italian source.
+    // The card gets the Italian source and the language layer translates it once: copying the text already in
+    // English made it translate twice («Data updated» became «Date updated»).
+    const src = () => { try { const I = window.RadixI18n; const t = I && typeof I.source === 'function' ? I.source(n) : ''; return t || n.textContent; } catch { return n.textContent; } };
+    const quiet = () => { try { const I = window.RadixI18n; return !error && !!I && typeof I.source === 'function' && QUIET.has(String(I.source(n) || '').trim()); } catch { return false; } };
+    const read = () => { if (error && n.hidden) { if (box && box.dataset.kind === 'error') hide(); return; } if (quiet()) { if (box && box.dataset.kind !== 'error') hide(); return; } show(src(), error); };
     new MutationObserver(read).observe(n, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   }
   function start() { document.documentElement.classList.add('so-toasts'); watch('status', false); watch('error', true); }
