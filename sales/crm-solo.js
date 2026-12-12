@@ -20,7 +20,7 @@ function gate(mode,notice){
  const form=E('form',undefined,'solo-card');form.setAttribute('autocomplete','on');form.dataset.mode=mode;
  const brand=E('div',product?'Sales Orbis':'RADIX','solo-brand');
  const title=E('h1',mode==='login'?'CRM':mode==='forgot'?'Password dimenticata':mode==='signup'?'Crea il tuo account':'Nuova password','');title.id='solo-title';
- const lead=E('p',mode==='login'?'Accedi con il tuo account per aprire il CRM.':mode==='forgot'?'Scrivi l’email del tuo account: ti mandiamo un link per scegliere una nuova password.':mode==='signup'?'15 giorni di prova con tutte le funzioni. Non serve la carta di credito.':'Scegli la nuova password del tuo account (almeno 8 caratteri).','solo-lead');
+ const lead=E('p',mode==='login'?'Accedi con il tuo account per aprire il CRM.':mode==='forgot'?'Scrivi l’email del tuo account: ti mandiamo un link per scegliere una nuova password.':mode==='signup'?'15 giorni di prova con il CRM completo e il Copilota. Non serve la carta di credito.':'Scegli la nuova password del tuo account (almeno 8 caratteri).','solo-lead');
  const field=(label,type,auto,name)=>{const l=E('label',label);const i=E('input');i.type=type;i.autocomplete=auto;i.required=true;i.name=name;l.append(i);return [l,i]};
  const err=E('p',undefined,'solo-err');err.setAttribute('role','alert');err.hidden=true;
  const ok=E('p',notice||undefined,'solo-ok');ok.setAttribute('role','status');ok.hidden=!notice;
