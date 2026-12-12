@@ -63,7 +63,7 @@ function mask(p,rows){
  return rows.map(r=>{if(!plain(r))return r;let out=r;for(const k of MONEY)if(k in r&&r[k]!==null){if(out===r)out={...r};out[k]=null}return out});
 }
 // Menu entries (href endings) of each area, for sales/sales-nav.js.
-const MENU=Object.freeze({pipeline:['/sales-pipeline-premium.html'],contacts:['#contacts'],companies:['#companies'],tasks:['#tasks'],calendar:['#calendar'],mail:['/sales-posta.html'],analytics:['#analytics'],documents:['/sales-vendite.html'],support:['#tickets']});
+const MENU=Object.freeze({pipeline:['/sales-pipeline-premium.html'],contacts:['#contacts'],companies:['#companies'],tasks:['#tasks'],calendar:['#calendar'],mail:['/sales-posta.html'],analytics:['#analytics'],documents:['/sales-vendite.html','/sales-vendite.html#quotes','/sales-vendite.html#invoices','/sales-vendite.html#products'],support:['#tickets']});
 const api={RESERVED,KEY,SEE,CAN,FULL,AREA,MENU,MONEY,defaults,error,settings,profileOf,denied,mask};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.RadixCrmProfiles=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

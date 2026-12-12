@@ -6,6 +6,7 @@
 const SECTIONS=Object.freeze([
  {id:'profilo',label:'Profilo',hint:'Nome, email, password e lingua'},
  {id:'membri',label:'Workspace e membri',hint:'Chi lavora nel CRM e cosa vede',crm:true},
+ {id:'profili',label:'Profili e permessi',hint:'Cosa vede e cosa può fare ogni profilo',crm:true,product:true},
  {id:'caselle',label:'Caselle email',hint:'Da dove partono le campagne in coda',crm:true},
  {id:'calendari',label:'Calendari',hint:'Outlook e Google: abbonamento e calendari esterni',crm:true},
  {id:'collegamenti',label:'Collegamenti',hint:'Servizi esterni e estensione Chrome'},
@@ -17,7 +18,7 @@ const SECTIONS=Object.freeze([
 ]);
 const IDS=SECTIONS.map(s=>s.id);
 // Old names and anchors that point to the same section.
-const ALIAS={plan:'piano',prova:'piano',trial:'piano',pagamento:'piano',currency:'valuta',valute:'valuta',cambio:'valuta',sterline:'valuta',dati_crm:'dati',processi:'dati',fasi:'dati',profile:'profilo',password:'profilo',lingua:'profilo',members:'membri',workspace:'membri',visibilita:'membri',mailboxes:'caselle',calendars:'calendari',calendario:'calendari',calendar:'calendari',integrazioni:'collegamenti',integrations:'collegamenti',estensione:'collegamenti',automazioni:'crm',sla:'crm',campi:'crm',billing:'crediti',fatturazione:'crediti'};
+const ALIAS={plan:'piano',prova:'piano',trial:'piano',pagamento:'piano',currency:'valuta',valute:'valuta',cambio:'valuta',sterline:'valuta',dati_crm:'dati',processi:'dati',fasi:'dati',profile:'profilo',password:'profilo',lingua:'profilo',members:'membri',workspace:'membri',visibilita:'profili',permessi:'profili',profiles:'profili',mailboxes:'caselle',calendars:'calendari',calendario:'calendari',calendar:'calendari',integrazioni:'collegamenti',integrations:'collegamenti',estensione:'collegamenti',automazioni:'crm',sla:'crm',campi:'crm',billing:'crediti',fatturazione:'crediti'};
 // '#caselle', 'caselle', '#members' → a section id; anything else → 'profilo'.
 // «Sales Orbis» (sales/crm-product.js): no RADIX services or RADIX billing in the product's settings.
 const PRODUCT_HIDDEN=Object.freeze(['collegamenti','crediti']);

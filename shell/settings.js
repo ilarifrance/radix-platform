@@ -142,6 +142,13 @@ const R={
    V.load().then(r=>{n.textContent=!r||!r.loaded?'Impostazione non leggibile.':r.settings.ownOnly?'Attiva: member e viewer vedono solo i propri record e quelli collegati. La decide un owner o un admin.':'Non attiva: tutti i membri vedono tutti i record del workspace. La decide un owner o un admin.'})}
   await drawMembers();
  },
+ // «Profili e permessi» (Francesco, 12/12): what each profile sees and does, and the profile of each account.
+ async profili(out){
+  await workspaces();if(needWorkspace(out))return;
+  const PP=root.RadixCrmProfilesPanel;if(!PP){out.append(card('Profili e permessi','Modulo non caricato: ricarica la pagina.'));return}
+  await me();const mine=role();
+  await PP.mount(out,{api,workspace:()=>S.workspace,manage:C.canManage(mine),owner:mine==='owner',me:S.me&&S.me.id||null});
+ },
  async caselle(out){
   await workspaces();if(needWorkspace(out))return;
   const M=root.RadixCrmMailboxes;const c=card('Caselle email','Le caselle da cui partono le campagne messe in coda dal CRM (Contatti › Campagna email › Metti in coda). Solo owner e admin le aggiungono o le cambiano.');
