@@ -27,6 +27,11 @@ function open(opts){
  const whoSel=E('select');whoSel.setAttribute('aria-label','Assegnata a');
  const members=Array.isArray(o.members)?o.members:[];for(const m of members)whoSel.append(new Option(m.name+(m.id===o.me?' (tu)':''),String(m.id)));if(o.me)whoSel.value=String(o.me);
  const urgent=E('input');urgent.type='checkbox';
+ const R=window.RadixCrmRemindCore,remind=E('select');remind.setAttribute('aria-label','Avvisami');
+ if(R){for(const [v,t] of R.CHOICES)remind.append(new Option(t,v));remind.value=String(R.DEFAULT)}
+ const mail=E('input');mail.type='checkbox';const rowMail=E('label',undefined,'ca-check');rowMail.append(mail,E('span','Anche per email'));
+ const rowRemind=E('div',undefined,'ca-row ca-remind');rowRemind.append(E('span','Avvisami','ca-label'),remind,rowMail);
+ remind.addEventListener('change',()=>{rowMail.hidden=remind.value==='never';if(rowMail.hidden)mail.checked=false});
  const err=E('p',undefined,'ca-err');err.setAttribute('role','alert');err.hidden=true;
  const ok=E('button','','primary ca-ok');ok.type='submit';const no=E('button','Annulla');no.type='button';no.onclick=()=>dlg.close();
  const lWhen=E('span','','ca-label'),lWhat=E('span','','ca-label'),rowNote=E('label',undefined,'ca-row'),rowWho=E('label',undefined,'ca-row'),rowUrg=E('label',undefined,'ca-check'),hint=E('p',undefined,'ca-hint');
@@ -39,10 +44,10 @@ function open(opts){
   what.placeholder=C().title(st.mode,st.type,o.who||o.name);
   if(done){date.value=dayOf(now);time.value=pad(now.getHours())+':'+pad(now.getMinutes());date.max=dayOf(now)}
   else{date.removeAttribute('max');if(!date.dataset.set){date.value=dayOf(tomorrow);time.value='10:00'}}
-  quick.hidden=done;rowNote.hidden=!done;rowWho.hidden=done||members.length<2;rowUrg.hidden=done;
+  quick.hidden=done;rowNote.hidden=!done;rowRemind.hidden=done||!R;rowWho.hidden=done||members.length<2;rowUrg.hidden=done;
   note.placeholder=st.type==='email'?'In una riga: cosa hai scritto.':st.type==='call'?'Cosa vi siete detti, cosa avete deciso.':'Cosa è successo, cosa avete deciso.';
   ok.textContent=done?'Registra':'Salva promemoria';
-  hint.textContent=done?'Finisce nella cronologia della scheda.':'Compare in Attività e nel Calendario a quel giorno e ora; se hai collegato Outlook o Google lo trovi anche lì, con i suoi avvisi.';
+  hint.textContent=done?'Finisce nella cronologia della scheda.':'Compare in Attività e nel Calendario a quel giorno e ora; se hai collegato Outlook o Google lo trovi anche lì.';
  }
  for(const [days,label] of C().QUICK){const b=E('button',label);b.type='button';b.onclick=()=>{date.value=dayOf(new Date(now.getTime()+days*86400000));date.dataset.set='1';if(!days&&time.value<=pad(now.getHours())+':'+pad(now.getMinutes())){const t=new Date(now.getTime()+3600000);time.value=pad(Math.min(t.getHours(),23))+':00'}};quick.append(b)}
  date.addEventListener('change',()=>{date.dataset.set='1'});
@@ -50,15 +55,25 @@ function open(opts){
  form.append(h,
   seg('Da fare o già fatta',[['todo','Da fare'],['done','Già fatta']],st.mode,v=>{st.mode=v;delete date.dataset.set;sync()}),
   E('span','Tipo','ca-label'),seg('Tipo di attività',C().TYPES,st.type,v=>{st.type=v;sync()}),
-  lWhen,whenRow,quick,rowWhat,rowNote,rowWho,rowUrg,hint,err,bar);
+  lWhen,whenRow,quick,rowRemind,rowWhat,rowNote,rowWho,rowUrg,hint,err,bar);
  form.addEventListener('submit',async e=>{e.preventDefault();err.hidden=true;
   const [y,m,d]=(date.value||'').split('-').map(Number),[hh,mm]=(time.value||'').split(':').map(Number);
   const when=y&&m&&d&&Number.isFinite(hh)?new Date(y,m-1,d,hh,mm||0,0,0).getTime():NaN;
   const plan=C().plan({mode:st.mode,type:st.type,when,title:what.value.trim()||what.placeholder,note:note.value,assignee:rowWho.hidden?o.me:whoSel.value,urgent:urgent.checked,links:o.links,who:o.who||o.name},Date.now());
   if(plan.error){err.textContent=plan.error;err.hidden=false;return}
   ok.disabled=true;
-  try{await o.post(plan.entity,plan.data);dlg.close();if(o.onDone)await o.onDone(plan.label+(o.name?' su «'+o.name+'».':'.'))}
-  catch(x){err.textContent=(x&&x.message)||'Non salvato: riprova.';err.hidden=false;ok.disabled=false}});
+  try{const made=await o.post(plan.entity,plan.data);
+   // The advance of the reminder, only when it is not the default (1 hour before, in the CRM): one more small save.
+   let extra='';
+   if(plan.entity==='tasks'&&R&&(remind.value!==String(R.DEFAULT)||mail.checked)){
+    const id=made&&((made.rows&&made.rows[0]&&made.rows[0].id)||made.id);
+    try{if(!id)throw new Error('');await o.post('reminders',{task_id:id,minutes:R.minutesOf(remind.value),by_email:mail.checked})}
+    catch(x){extra=' '+((x&&x.message)||'L’avviso resta quello solito: un’ora prima, nel CRM.')}
+   }
+   if(window.RadixCrmRemind)window.RadixCrmRemind.refresh();
+   dlg.close();if(o.onDone)await o.onDone(plan.label+(o.name?' su «'+o.name+'».':'.')+extra)}
+  catch(x){err.textContent=(x&&x.message)||'Non salvato: riprova.';err.hidden=false;ok.disabled=false}
+});
  dlg.addEventListener('close',()=>dlg.remove());dlg.append(form);document.body.append(dlg);sync();dlg.showModal();what.focus();
  return true;
 }

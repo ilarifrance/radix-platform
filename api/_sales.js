@@ -21,6 +21,7 @@ const docs=require('./_sales_documents');
 // «Aggiungi campo» (migration sales 015): field definitions per workspace, values in «custom».
 const customFields=require('./_sales_custom_fields');
 const wsSettings=require('./_sales_workspace_settings');
+const reminders=require('./_sales_reminders');
 const billing=require('./_sales_billing');
 const plans=require('./_sales_plan');
 const {isProductRequest}=require('./_product');
@@ -241,6 +242,7 @@ function createHandler({getSessionUser,getStore}){
      else if(calendars.ENTITIES.includes(body?.entity))c={...calendars.command(body),calendars:true};
      else if(body?.entity==='custom_fields')c={...customFields.command(body),entity:'custom_fields',customFields:true};
      else if(body?.entity===wsSettings.ENTITY)c={...wsSettings.command(body),wsSettings:true};
+     else if(body?.entity===reminders.ENTITY)c={...reminders.command(body),reminders:true};
      else if(body?.entity===billing.ENTITY)c={...billing.command(body),billing:true};
      else if(docs.ENTITIES.includes(body?.entity))c={...docs.command(body),documents:true};
      else c=body?.entity==='members'?memberCommand(body):body?.entity==='lead_growth_projects'?growthProjects.command(body):body?.entity==='lead_contact_jobs'?leadContactJobs.command(body):body?.entity==='lead_lists'?leadLists.command(body):command(body);
@@ -252,6 +254,7 @@ function createHandler({getSessionUser,getStore}){
      else if(q.entity===mailRead.ENTITY)c={...mailRead.query(q),mailRead:true};
      else if(calendars.ENTITIES.includes(q.entity))c={...calendars.query(q),calendars:true};
      else if(q.entity===wsSettings.ENTITY)c={...wsSettings.query(q),wsSettings:true};
+     else if(q.entity===reminders.ENTITY)c={...reminders.query(q),reminders:true};
      else if(q.entity==='custom_fields'){if(Object.keys(q).some(k=>!['entity','workspace','offset'].includes(k))||(q.offset!==undefined&&q.offset!=='0')||!uuid(q.workspace))fail(400,'Parametri campi non validi.');c={workspace:q.workspace,entity:'custom_fields',customFields:true};}
      else if(docs.READS.includes(q.entity))c={...docs.query(q),documents:true};
      else{if(Object.keys(q).some(k=>!['entity','workspace','offset','subject','id','search','due','limit'].includes(k)&&!(k==='report'&&q.entity==='email_clicks')))fail(400,'Parametro non consentito.');
@@ -302,6 +305,8 @@ function createHandler({getSessionUser,getStore}){
    // Sales Orbis › Piano e pagamento: the Stripe page to open (api/_sales_billing.js). Only on the product.
    if(c.billing){if(!onProduct)fail(404,'Endpoint non trovato');return res.status(200).json(await billing.handle(c,{sql:store.sql,role:membership.role,user,req,lang:req.headers['x-radix-lang']==='en'?'en':'it'}));}
    if(c.wsSettings)return res.status(200).json(await wsSettings.handle(c,{sql:store.sql,role:membership.role,method:req.method,user:user.uid}));
+   // Avvisi dei promemoria: each member reads the own ones; writing needs a role that can write tasks.
+   if(c.reminders){if(req.method!=='GET'&&!['owner','admin','member'].includes(membership.role))fail(403,'Permessi insufficienti.');return res.status(200).json(await reminders.handle(c,{sql:store.sql,user:user.uid,method:req.method}));}
    // Calendari esterni: every member manages only their own links (the handler filters every statement on the caller).
    if(c.calendars)return res.status(200).json(await calendars.handle(c,{sql:store.sql,user:user.uid}));
    // Mailboxes: owner/admin only for changes; queue: owner/admin/member. Checked in mailq.handle.

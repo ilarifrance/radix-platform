@@ -124,8 +124,10 @@ function createHandler({getSql=()=>require('./_db').sql(),env=process.env,create
   if(!ok)return res.status(401).json({error:'Non autorizzato.'});
   if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return res.status(405).json({error:'Metodo non consentito.'})}
   try{
-   const db=sqlDb(getSql()),result=await runWorker({db,send:smtpSender({env,createTransport,fetchImpl,saveToken:db.saveToken})});
-   return res.status(200).json({ok:true,...result});
+   const sql=getSql(),db=sqlDb(sql),result=await runWorker({db,send:smtpSender({env,createTransport,fetchImpl,saveToken:db.saveToken})});
+   // Emails of the activity reminders (api/_sales_reminders.js): its own failure never hides the result of the queue.
+   let extra={};try{extra=await require('./_sales_reminders').runEmails({sql,mailer:require('./_auth_guard').mailer(env,createTransport)})}catch(e){console.error('reminder emails failed',e&&e.code)}
+   return res.status(200).json({ok:true,...result,...extra});
   }catch(e){
    // Codes only: never the message, which could quote data of a row.
    console.error('send queue worker failed',e&&e.code);

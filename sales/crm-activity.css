@@ -24,3 +24,4 @@
 .ca-bar button.primary{border-color:#5b2fd6;background:#5b2fd6;color:#fff}
 .ca-bar button:disabled{opacity:.6;cursor:default}
 @media(max-width:520px){.ca-dialog{padding:20px}.ca-when{grid-template-columns:1fr}}
+.ca-remind{grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px}.ca-remind .ca-label{grid-column:1/-1}.ca-remind select{grid-column:1/3;min-width:0}.ca-remind .ca-check{grid-column:3}

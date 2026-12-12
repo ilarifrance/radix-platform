@@ -21,6 +21,9 @@
       var head = function () { api.applyHead(root.document); };
       if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', head); else head();
       settle(root);
+      // The reminders of the activities, on every page of the product (sales/crm-remind.js).
+      var remind = function () { if (!root.document.createElement || !root.document.head) return; ['/sales/crm-remind-core.js', '/sales/crm-remind.js'].forEach(function (src) { var el = root.document.createElement('script'); el.src = src; el.async = false; root.document.head.appendChild(el); }); };
+      if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', remind); else remind();
     }
   }
   /* A product page is shown once, when its frame is in place (Francesco, 12/12: pages that open and then move).
