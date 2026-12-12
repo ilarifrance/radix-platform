@@ -1,0 +1,34 @@
+/* Import: the window that pairs the columns of the file with the fields of the CRM (sales/crm-import-map.js). */
+.im-dialog{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-sizing:border-box;border:0;border-radius:20px;padding:26px 30px 22px;background:var(--crm-card,#fff);color:var(--crm-text,#1c1b22);box-shadow:var(--crm-shadow,0 24px 60px rgba(20,16,40,.28));font:inherit}
+.im-dialog[open]{display:flex;flex-direction:column}
+.im-dialog::backdrop{background:rgba(20,16,40,.55);backdrop-filter:blur(3px)}
+.im-dialog h2{margin:0 0 6px;font-size:24px;line-height:1.2;letter-spacing:-.01em}
+.im-confirm,.im-progress{width:min(520px,calc(100vw - 32px))}
+.im-lead{margin:0 0 14px;font-size:15px;color:var(--crm-muted,#5b5a66)}
+.im-line{margin:8px 0 0;font-size:15px;line-height:1.45;color:var(--crm-muted,#5b5a66)}
+.im-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:var(--crm-soft,#f4f3f8)}
+.im-status{margin:0;font-size:14px;font-weight:600}
+.im-all{flex:none;min-height:34px;padding:6px 12px;border:1px solid var(--crm-line-2,#cfd3dc);border-radius:10px;background:var(--crm-card,#fff);color:var(--crm-accent,#6d28d9);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.im-rows{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid var(--crm-line,#e3e2ea);border-radius:14px}
+.im-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:center;padding:10px 14px;border-top:1px solid var(--crm-line,#e3e2ea)}
+.im-row:first-child{border-top:0}
+.im-head{position:sticky;top:0;z-index:1;padding:8px 14px;background:var(--crm-soft,#f4f3f8);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--crm-muted,#5b5a66)}
+.im-col{display:grid;gap:2px;min-width:0}
+.im-col strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im-col small{font-size:13px;color:var(--crm-muted,#5b5a66);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im-field{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px;align-items:center}
+.im-field select{box-sizing:border-box;width:100%;min-height:38px;padding:6px 10px;border:1px solid var(--crm-line-2,#cfd3dc);border-radius:10px;background:var(--crm-card,#fff);color:inherit;font:inherit;font-size:14px}
+.im-field select:focus-visible,.im-dialog button:focus-visible{outline:3px solid var(--crm-accent,#6d28d9);outline-offset:1px}
+.im-flag{font-size:12px;font-weight:600;color:var(--crm-ok,#15803d);white-space:nowrap}
+.im-row.is-open .im-flag{color:var(--crm-warn,#b45309)}
+.im-row.is-open{background:rgba(245,158,11,.07)}
+.im-row.is-open select{border-color:var(--crm-warn,#b45309)}
+.im-row.is-new .im-flag{color:var(--crm-accent,#6d28d9)}
+.im-error{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:rgba(220,38,38,.08);color:var(--crm-danger,#b91c1c);font-size:14px;font-weight:600}
+.im-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.im-foot button{min-height:42px;padding:8px 20px;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.im-cancel{border:1px solid var(--crm-line-2,#cfd3dc);background:var(--crm-card,#fff);color:inherit}
+.im-go{border:0;background:var(--crm-accent,#6d28d9);color:var(--crm-on-accent,#fff)}
+.im-foot button:disabled{opacity:.6;cursor:default}
+.im-progress progress{width:100%;height:10px;margin-top:12px;accent-color:var(--crm-accent,#6d28d9)}
+@media (max-width:640px){.im-dialog{padding:20px 16px 16px}.im-row{grid-template-columns:1fr;gap:6px}.im-head span:last-child{display:none}.im-bar{flex-direction:column;align-items:stretch}}

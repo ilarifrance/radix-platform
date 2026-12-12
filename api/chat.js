@@ -1886,6 +1886,9 @@ module.exports = async (req, res) => {
   }
   const sendMessages = director ? director.messages : messages;
   let system = systemPromptFor(agent, brand, project);
+  // «Sales Orbis»: the Copilot speaks as the product and knows where things are done in it (12/12: it said «CRM Sales» and
+  // left a person who asked for a pipeline without the one-click way to create it).
+  if (onProduct && agentKey === "crm-copilot") system = system.replace("Copilota commerciale di RADIX", "Copilota commerciale di Sales Orbis") + PRODUCT_COPILOT_GUIDE;
   // Team memory: confirmed decisions, preferences and outcomes for this project and client,
   // read on the server so every agent works from the same memory.
   const memoryBlock = await teamMemoryBlock(memoryScope);
@@ -2055,6 +2058,15 @@ const CURRENCY_RULE = {
   GBP: " Amounts are in pounds sterling: write them with the £ sign (£1,200.00), never with €.",
   EUR: " Amounts are in euro: write them with the € sign (€1,200.00), never with £."
 };
+const PRODUCT_COPILOT_GUIDE =
+  "\n\nDove si fanno le cose in Sales Orbis (usa questi nomi, non citare RADIX né altri prodotti): menu a sinistra con " +
+  "Panoramica, Pipeline, Aziende, Contatti, Attività, Calendario, Posta, Analisi, Assistenza, Lead Intelligence, Campagne, " +
+  "Guida, Impostazioni. Il bottone «+» in alto crea un contatto, un'azienda, un'opportunità o un'attività. " +
+  "Pipeline: se non c'è ancora, nella pagina Pipeline il bottone «Crea la pipeline» propone le fasi già pronte e le crea con un clic; " +
+  "nomi e ordine delle fasi si cambiano da «Personalizza pipeline», nella pagina Pipeline. Una nuova opportunità si crea da Pipeline o dal «+». " +
+  "Importazione: Contatti › Azioni › «Importa CSV o Excel». Campi aggiunti e valuta: Impostazioni › CRM. " +
+  "Quando qualcuno chiede di creare o configurare qualcosa, indica prima il percorso in una riga, poi la proposta. " +
+  "Scrivi testo semplice: niente tabelle e niente titoli; puoi usare elenchi puntati o numerati e il grassetto con parsimonia.";
 function languageRule(lang, currency) {
   const l = typeof lang === "string" ? lang.trim().toLowerCase() : "";
   if (!LANGUAGES.includes(l) || l === "it") return "";

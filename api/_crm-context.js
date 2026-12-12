@@ -14,7 +14,7 @@ async function snapshot(sql,uid,workspace){
  const member=await sql('SELECT m.role,w.name,'+vis.restricted('$1','$2')+' AS own_only FROM sales_memberships m JOIN sales_workspaces w ON w.id=m.workspace_id WHERE m.workspace_id=$1 AND m.user_id=$2',[workspace,uid]);
  if(!member[0])return null;
  const q=(text)=>sql(text,[workspace,uid]);
- const [opps,tasks,contacts,inter,closed,members,tickets]=await Promise.all([
+ const [opps,tasks,contacts,inter,closed,members,tickets,totals,pipes]=await Promise.all([
   q(`SELECT o.title,o.amount_cents,o.probability,o.expected_close::text AS expected_close,s.title AS stage,s.probability AS stage_probability,c.name AS company,k.name AS contact,u.name AS owner
      FROM sales_opportunities o LEFT JOIN sales_stages s ON s.workspace_id=o.workspace_id AND s.id=o.stage_id LEFT JOIN sales_companies c ON c.workspace_id=o.workspace_id AND c.id=o.company_id
      LEFT JOIN sales_contacts k ON k.workspace_id=o.workspace_id AND k.id=o.contact_id LEFT JOIN users u ON u.id=o.owner_id
@@ -29,12 +29,17 @@ async function snapshot(sql,uid,workspace){
   q(`SELECT u.name,m.role FROM sales_memberships m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=$1 AND $2::integer IS NOT NULL ORDER BY u.name LIMIT 30`),
   // Older databases without migration 009 simply have no support queue.
   q(`SELECT t.title,t.status,t.priority,t.due_at,c.name AS company,k.name AS contact,u.name AS assignee FROM sales_tickets t LEFT JOIN sales_companies c ON c.workspace_id=t.workspace_id AND c.id=t.company_id
-     LEFT JOIN sales_contacts k ON k.workspace_id=t.workspace_id AND k.id=t.contact_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.workspace_id=$1 AND t.status IN('open','pending')${vis.and('tickets','t')} ORDER BY t.due_at NULLS LAST LIMIT 20`).catch(()=>[])
+     LEFT JOIN sales_contacts k ON k.workspace_id=t.workspace_id AND k.id=t.contact_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.workspace_id=$1 AND t.status IN('open','pending')${vis.and('tickets','t')} ORDER BY t.due_at NULLS LAST LIMIT 20`).catch(()=>[]),
+  // True totals: the lists below are capped, so the model must not count their rows (12/12: «38 contatti» with 50 in the CRM).
+  q(`SELECT (SELECT count(*) FROM sales_contacts n WHERE n.workspace_id=$1${vis.and('contacts','n')})::int AS contacts,(SELECT count(*) FROM sales_companies a WHERE a.workspace_id=$1${vis.and('companies','a')})::int AS companies WHERE $2::integer IS NOT NULL`).catch(()=>[]),
+  q(`SELECT p.title,(SELECT string_agg(g.title,' › ' ORDER BY g.position) FROM sales_stages g WHERE g.workspace_id=p.workspace_id AND g.process_id=p.id) AS stages FROM sales_processes p WHERE p.workspace_id=$1 AND p.kind='opportunity' AND $2::integer IS NOT NULL ORDER BY p.title LIMIT 10`).catch(()=>[])
  ]);
  const L=[];
  L.push('Workspace: '+clip(member[0].name,120)+' · data di riferimento '+new Date().toISOString().slice(0,10)+' (UTC).');
  if(member[0].own_only===true)L.push('Visibilità: il workspace mostra a questo utente solo i propri record (trattative, attività, ticket, contatti e aziende collegati); i totali valgono solo per questi.');
  L.push('Team: '+members.map(m=>clip(m.name,60)+' ('+m.role+')').join(', '));
+ if(totals[0])L.push('Totali nel CRM: '+totals[0].contacts+' contatti, '+totals[0].companies+' aziende (gli elenchi sotto possono essere parziali: per i conteggi usa questi totali).');
+ L.push(pipes.length?'Pipeline di vendita: '+pipes.map(p=>clip(p.title,60)+' ('+clip(p.stages||'senza fasi',300)+')').join('; ')+'.':'Pipeline di vendita: nessuna ancora creata.');
  const weighted=opps.reduce((s,o)=>{const p=o.probability??o.stage_probability;return p==null?s:s+Number(o.amount_cents||0)*p/100},0);
  L.push('\nTRATTATIVE APERTE ('+opps.length+(opps.length===40?', le 40 di valore più alto':'')+'), previsione pesata '+eur(weighted)+':');
  for(const o of opps)L.push('- '+clip(o.title,90)+' · '+clip(o.company||'senza azienda',60)+(o.contact?' / '+clip(o.contact,50):'')+' · fase '+clip(o.stage||'—',40)+' · '+eur(o.amount_cents)+' · probabilità '+((o.probability??o.stage_probability)!=null?(o.probability??o.stage_probability)+'%':'non impostata')+' · chiusura prevista '+(o.expected_close||'—')+' · responsabile '+clip(o.owner||'nessuno',40));
@@ -43,7 +48,7 @@ async function snapshot(sql,uid,workspace){
  for(const t of tasks)L.push('- '+clip(t.title,90)+' · scadenza '+day(t.due_at)+' · '+t.priority+' · '+clip(t.assignee||'non assegnata',40)+(t.company?' · '+clip(t.company,60):''));
  L.push('\nTICKET DI ASSISTENZA APERTI ('+tickets.length+'):');
  for(const t of tickets)L.push('- '+clip(t.title,90)+' · '+(t.status==='pending'?'in attesa':'aperto')+' · '+t.priority+' · scadenza '+day(t.due_at)+(t.company||t.contact?' · '+clip([t.company,t.contact].filter(Boolean).join(' / '),80):'')+' · '+clip(t.assignee||'non assegnato',40));
- L.push('\nCONTATTI, dal meno sentito:');
+ L.push('\nCONTATTI, dal meno sentito'+(contacts.length===40?' (i primi 40)':'')+':');
  for(const k of contacts)L.push('- '+clip(k.name,60)+(k.role?' ('+clip(k.role,40)+')':'')+(k.company?' · '+clip(k.company,60):'')+' · ultima interazione '+day(k.last_touch));
  L.push('\nULTIME INTERAZIONI:');
  for(const i of inter)L.push('- '+day(i.occurred_at)+' '+i.kind+' · '+clip(i.title,80)+(i.company||i.contact?' · '+clip([i.company,i.contact].filter(Boolean).join(' / '),80):'')+(i.body?' · '+clip(i.body,160):''));

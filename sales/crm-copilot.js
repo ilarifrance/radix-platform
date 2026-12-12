@@ -9,11 +9,22 @@ const SUGGEST=['Su quali trattative mi concentro questa settimana e perché?','Q
 let messages=[],busy=false,panel=null,log=null,input=null,send=null;
 function workspace(){return $('workspace')?.value||''}
 function css(){if(document.querySelector('link[data-crm-copilot]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='/sales/crm-copilot.css';l.dataset.crmCopilot='';document.head.append(l)}
-function bubble(role,text){const b=E('div',undefined,'cc-msg cc-'+role);b.append(E('p',text));log.append(b);log.scrollTop=log.scrollHeight;return b}
+// The model writes a little Markdown (**bold**, lists, titles): shown as formatting, built node by node, as text.
+function inline(node,text){String(text).split(/(\*\*[^*\n]+\*\*)/).forEach(part=>{if(!part)return;const m=/^\*\*([^*\n]+)\*\*$/.exec(part);if(m)node.append(E('strong',m[1]));else node.append(document.createTextNode(part.replace(/(^|\s)[*_]([^*_\n]+)[*_](?=\s|[.,;:!?]|$)/g,'$1$2')))});return node}
+function rich(text){const box=document.createDocumentFragment();let list=null,kind='';
+ for(const raw of String(text).replace(/\r/g,'').split('\n')){const line=raw.trim();
+  const li=/^(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
+  if(li){const k=li[1]?'ol':'ul';if(!list||kind!==k){list=E(k);kind=k;if(li[1])list.start=Number(li[1]);box.append(list)}list.append(inline(E('li'),li[2]));continue}
+  if(!line){list=null;continue}
+  list=null;const h=/^#{1,6}\s+(.*)$/.exec(line);
+  if(/^(-{3,}|\*{3,})$/.test(line))continue;
+  box.append(h?inline(E('p',undefined,'cc-h'),h[1].replace(/\*\*/g,'')):inline(E('p'),line))}
+ return box}
+function bubble(role,text){const b=E('div',undefined,'cc-msg cc-'+role);if(role==='assistant')b.append(rich(text));else b.append(E('p',text));log.append(b);if(role==='assistant')b.scrollIntoView({block:'start'});else log.scrollTop=log.scrollHeight;return b}
 async function ask(question){
  const q=String(question||'').trim();if(!q||busy)return;
  const w=workspace();if(!w){bubble('error','Scegli prima un workspace CRM.');return}
- busy=true;send.disabled=true;input.value='';bubble('user',q);messages.push({role:'user',content:q});
+ busy=true;send.disabled=true;input.value='';panel.classList.add('cc-started');bubble('user',q);messages.push({role:'user',content:q});
  const wait=bubble('assistant','Sto leggendo il CRM…');wait.classList.add('cc-wait');
  try{
   const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({role:'crm-copilot',crmScope:{workspace:w},messages:messages.slice(-12)})});
@@ -39,7 +50,7 @@ function build(){
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(input.value)}});
  send=E('button','Chiedi');send.type='submit';form.append(input,send);form.addEventListener('submit',e=>{e.preventDefault();ask(input.value)});
  panel.append(head,note,log,chips,form);document.body.append(panel);
- $('workspace')?.addEventListener('change',()=>{messages=[];log.replaceChildren()});
+ $('workspace')?.addEventListener('change',()=>{messages=[];log.replaceChildren();panel.classList.remove('cc-started')});
 }
 // Sales Orbis without the Copilota in the plan: the button stays and says so (Francesco, 1/12).
 // The same when the server has no AI key yet (html[data-ai="off"], set by sales/sales.js).

@@ -106,3 +106,7 @@ a.sx-link .sx-badge{margin-left:auto;padding:1px 7px;border-radius:999px;border:
   .sx-fold.sx-more::details-content{display:flex;flex-direction:row;gap:4px}
   .sx-fold.sx-more:not([open])::details-content{display:none}
 }
+/* Sales Orbis: until sales-nav.js has drawn the product menu (.sx-side), the page's own RADIX menu stays out of sight,
+   so passing from one page to the other never flashes the old dark menu. The column keeps its place. */
+html[data-product] aside.rail:not(.sx-side), html[data-product] aside.sidebar:not(.sx-side), html[data-product] aside.nav:not(.sx-side) { background: var(--crm-card, #fff) !important; border-color: transparent !important; }
+html[data-product] aside.rail:not(.sx-side) > *, html[data-product] aside.sidebar:not(.sx-side) > *, html[data-product] aside.nav:not(.sx-side) > * { visibility: hidden !important; }

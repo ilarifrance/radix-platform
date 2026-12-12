@@ -91,4 +91,7 @@ test('first-access questions: answers validated and saved once, asked only while
  // The tour after the questions: on the CRM page and on the pipeline, read only, nothing stored.
  const t=fs.readFileSync('sales/crm-tour.js','utf8');assert.match(h,/sales\/crm-tour\.js" defer/);assert.match(fs.readFileSync('sales-pipeline-premium.html','utf8'),/\/sales\/crm-tour\.js/);
  assert.match(w,/sales-pipeline-premium\.html\?tour=1/);assert.doesNotMatch(t,/localStorage|sessionStorage|innerHTML|fetch\(/);
+ // After sign-in a new owner lands on the Home with the globe: it sends them once to /crm, where the questions open.
+ const o=fs.readFileSync('sales/orbit-welcome.js','utf8');assert.match(fs.readFileSync('sales-orbit-higgsfield.html','utf8'),/\/sales\/orbit-welcome\.js/);
+ assert.match(o,/settings\.welcome === true/);assert.match(o,/location\.replace\('\/crm'\)/);assert.match(o,/sessionStorage/);assert.doesNotMatch(o,/localStorage|innerHTML|method/);
 });

@@ -32,7 +32,7 @@ const cols=(kind,rows)=>[...COLUMNS[kind],...(rows&&supports(kind,rows)?ADDED_CO
  .concat(window.RadixCrmCustom?window.RadixCrmCustom.of(window.RadixCrmCustom.defs(),kind).map(f=>({label:f.label,value:r=>(r.custom&&r.custom[f.id])||''})):[]);
 async function run(label,fn){
  const a=app();if(a.state.busy)return;a.lock(true);a.error('');a.notice(label);let ok=false;
- try{await fn();ok=true}catch(e){a.error(e.message||String(e));a.notice('Operazione non completata.')}
+ try{await fn();ok=true;if(document.getElementById('status')?.textContent===label)a.notice('')}catch(e){a.error(e.message||String(e));a.notice('Operazione non completata.')}
  finally{a.lock(false)}
  return ok;
 }
@@ -43,12 +43,24 @@ async function exportCsv(kind,filter){
 }
 const post=(entity,action,data)=>app().api(entity,{body:{workspace:app().state.workspace,entity,action,data}});
 async function importCsv(kind,file){
- const a=app();if(!file)return;
+ const a=app();if(!file)return;const M=window.RadixCrmImportMap;
  // The 011 fields are read too: an archive without them gets the same rows minus those fields (retry below).
- let mapped;try{const parsed=await CSV().readFile(file);const C=window.RadixCrmCustom;
-  // Columns named like a field created with «Aggiungi campo» fill that field.
-  const custom=C?C.columnsFor(await C.load(),kind,parsed.headers):{};
-  mapped=CSV().mapRows(kind,parsed,{extended:true,custom})}catch(e){a.error(e.message);return}
+ // The window of sales/crm-import-map.js pairs every column with a field (or creates it); without it, the headers decide.
+ let mapped,extra=new Map(),created=0;try{const parsed=await CSV().readFile(file);const C=window.RadixCrmCustom;
+  const choice=M?await M.ask(kind,parsed,file.name):undefined;if(choice===null)return;
+  if(choice){
+   created=choice.created;
+   mapped=CSV().mapRows(kind,parsed,{extended:true,columns:choice.columns,custom:choice.custom,dates:true});
+   // Columns about the company in a file of contacts: they fill the companies this import creates.
+   const cc=choice.company;if(kind==='contacts'&&choice.columns.company&&(Object.keys(cc.columns).length||Object.keys(cc.custom).length)){
+    const m=CSV().mapRows('companies',parsed,{extended:true,columns:{...cc.columns,name:choice.columns.company},custom:cc.custom,dates:true});
+    for(const r of m.rows){const k=low(r.name);if(!extra.has(k)){const d={...r};delete d.name;extra.set(k,d)}}
+    mapped.warnings=[...(mapped.warnings||[]),...(m.warnings||[])]}
+   mapped.unknown=[];
+  }else{
+   // Columns named like a field created with «Aggiungi campo» fill that field.
+   const custom=C?C.columnsFor(await C.load(),kind,parsed.headers):{};
+   mapped=CSV().mapRows(kind,parsed,{extended:true,custom})}}catch(e){a.error(e.message);return}
  if(!mapped.rows.length){a.error('Nessuna riga valida. Servono almeno le colonne Nome'+(kind==='contacts'?' (o Nome e Cognome)':'')+'.'+(mapped.skipped.length?' Righe scartate: '+mapped.skipped.length+'.':''));return}
  let plan;
  const ready=await run('Controllo i duplicati…',async()=>{
@@ -62,26 +74,32 @@ async function importCsv(kind,file){
  });
  if(!ready)return;
  if(!plan.rows.length){a.notice('Niente da importare: '+plan.dupes.length+' righe sono già nel CRM.');return}
- const one=plan.rows.length===1;const msg='Importare '+plan.rows.length+(kind==='contacts'?(one?' contatto':' contatti'):(one?' azienda':' aziende'))+(plan.newCompanies.length?' e creare '+plan.newCompanies.length+(plan.newCompanies.length===1?' nuova azienda':' nuove aziende'):'')+'?\n'+(plan.dupes.length?plan.dupes.length+' righe già presenti vengono saltate. ':'')+(mapped.skipped.length?mapped.skipped.length+' righe non valide vengono scartate. ':'')+(mapped.unknown?.length?'\nColonne non riconosciute, non importate: '+mapped.unknown.slice(0,8).join(', ')+(mapped.unknown.length>8?'…':'')+'. Per tenerle crea un campo con lo stesso nome da «Aggiungi campo» su una scheda, poi reimporta.':'')+'\nIl consenso marketing non viene importato: va registrato a mano per ogni contatto.';
- if(!window.confirm(msg))return;
+ const one=plan.rows.length===1;const title='Importare '+plan.rows.length+(kind==='contacts'?(one?' contatto':' contatti'):(one?' azienda':' aziende'))+(plan.newCompanies.length?' e creare '+plan.newCompanies.length+(plan.newCompanies.length===1?' nuova azienda':' nuove aziende'):'')+'?';
+ const lines=[];
+ if(created)lines.push(created===1?'Un campo nuovo è stato creato per questa importazione.':created+' campi nuovi sono stati creati per questa importazione.');
+ if(plan.dupes.length)lines.push(plan.dupes.length+' righe già presenti vengono saltate.');
+ if(mapped.skipped.length)lines.push(mapped.skipped.length+' righe non valide vengono scartate.');
+ if(mapped.unknown?.length)lines.push('Colonne non riconosciute, non importate: '+mapped.unknown.slice(0,8).join(', ')+(mapped.unknown.length>8?'…':'')+'. Per tenerle crea un campo con lo stesso nome da «Aggiungi campo» su una scheda, poi reimporta.');
+ lines.push('Il consenso marketing non viene importato: va registrato a mano per ogni contatto.');
+ if(!(M?await M.confirm(title,lines,'Importa'):window.confirm([title,...lines].join('\n'))))return;
  // older: the archive refused the 011 fields once, so the rest go without them (read again after the run).
- let done=0,failed=[],older=false;
- await run('Importazione in corso…',async()=>{
-  for(const name of plan.newCompanies){try{const res=await post('companies','create',{name});const id=res.rows?.[0]?.id;if(id)plan.byName.set(low(name),id)}catch(e){failed.push(name+': '+e.message)}}
-  const added=window.RadixCrmFields?.ADDED[kind]||[];
-  const bare=d=>{const o={...d};for(const k of added)delete o[k];return o};
-  for(const r of plan.rows){let d={...r};delete d.company;if(kind==='contacts'&&r.company)d.company_id=plan.byName.get(low(r.company))||null;
-   if(older)d=bare(d);
-   try{try{await post(kind,'create',d)}catch(e){
-     // Archive without migration 011: save the row without the added fields, and stop sending them.
-     if(e.status===400&&/011/.test(e.message)&&added.some(k=>Object.hasOwn(d,k))){older=true;await post(kind,'create',bare(d))}else throw e}
-    done++;if(done%10===0)a.notice('Importati '+done+' di '+plan.rows.length+'…')}catch(e){failed.push(r.name+': '+e.message)}}
- });
+ let done=0,failed=[],older=false;const total=plan.newCompanies.length+plan.rows.length,bar=M?M.progress('Importazione in corso'):null;let step=0;
+ const added=k=>window.RadixCrmFields?.ADDED[k]||[];
+ const bare=(k,d)=>{const o={...d};for(const f of added(k))delete o[f];return o};
+ // Archive without migration 011: save the row without the added fields, and stop sending them.
+ const create=async(k,d)=>{if(older)d=bare(k,d);try{return await post(k,'create',d)}catch(e){if(e.status===400&&/011/.test(e.message)&&added(k).some(f=>Object.hasOwn(d,f))){older=true;return post(k,'create',bare(k,d))}throw e}};
+ try{await run('Importazione in corso…',async()=>{
+  for(const name of plan.newCompanies){try{const res=await create('companies',{name,...(extra.get(low(name))||{})});const id=res.rows?.[0]?.id;if(id)plan.byName.set(low(name),id)}catch(e){failed.push(name+': '+e.message)}bar?.set(++step,total,'Aziende e contatti')}
+  for(const r of plan.rows){const d={...r};delete d.company;if(kind==='contacts'&&r.company)d.company_id=plan.byName.get(low(r.company))||null;
+   try{await create(kind,d);done++;if(done%10===0)a.notice('Importati '+done+' di '+plan.rows.length+'…')}catch(e){failed.push(r.name+': '+e.message)}bar?.set(++step,total,kind==='contacts'?'Aziende e contatti':'Aziende')}
+ })}finally{bar?.done()}
  await a.refresh(false);
  a.notice('Importati '+done+' di '+plan.rows.length+'.'+(failed.length?' Non riusciti: '+failed.length+'.':''));
  if(failed.length)a.error('Righe non importate: '+failed.slice(0,5).join(' · ')+(failed.length>5?' …':''));
- const warn=[...(mapped.warnings||[]).map(w=>'riga '+w.line+': '+w.why)];if(older)warn.unshift('ragione sociale, indirizzi e dati fiscali non salvati: l’archivio non ha ancora la migrazione sales 011');
- if(warn.length)a.notice('Importati '+done+' di '+plan.rows.length+'. Campi lasciati vuoti — '+warn.slice(0,4).join(' · ')+(warn.length>4?' …':''));
+ // The same note on many rows is said once, with the number of rows.
+ const why=new Map();for(const w of mapped.warnings||[])why.set(w.why,(why.get(w.why)||0)+1);
+ const warn=[...why].map(([t,n])=>t+(n>1?' ('+n+' righe)':''));if(older)warn.unshift('ragione sociale, indirizzi e dati fiscali non salvati: l’archivio non ha ancora la migrazione sales 011');
+ if(warn.length)a.notice('Importati '+done+' di '+plan.rows.length+'. Da sapere: '+warn.slice(0,4).join(' · ')+(warn.length>4?' e altre '+(warn.length-4)+' note.':'.'));
 }
 function ioBar(kind){
  const bar=E('div',undefined,'actions crm-tools');

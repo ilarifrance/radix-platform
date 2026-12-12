@@ -97,5 +97,15 @@
     e.preventDefault(); input.focus();
   });
   header.prepend(box, add);
+  // «/crm?new=contacts» (the «+» of the Home, sales/orbit-topbar.js): opens that «new» form once the CRM has its workspace.
+  var want = (/[?&]new=([a-z]+)/.exec(location.search || '') || [])[1];
+  if (want && NEW.some(function (n) { return n[0] === want; })) {
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    var tries = 0, timer = setInterval(function () {
+      var a = app();
+      if (a && a.state && a.state.workspace) { clearInterval(timer); setTimeout(function () { a.edit(want); }, 300); }
+      else if (++tries > 60) clearInterval(timer);
+    }, 250);
+  }
   document.documentElement.classList.add('tb-on');
 })();

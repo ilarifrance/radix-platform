@@ -42,9 +42,9 @@ const EXTENDED={
  contacts:{first_name:['firstname','nomeproprio'],last_name:['lastname','cognome','surname'],title:['qualifica','title','titolo professionale'.replace(/\s/g,'')],department:['reparto','department','ufficio'],division:['dipartimento','divisione','division'],
   mobile:['cellulare','mobile','mobilephone','cell','telefonocellulare','mobilephoneno'],phone:['telefono','phone','tel','telefonoufficio','businessphone','phonenumber','phoneno'],
   street:['indirizzo','via','street','address','mailingstreet','address1:street1'],zip:['cap','zip','zipcode','postalcode','mailingpostalcode','codicepostale','postcode','address1:zip/postalcode'],city:['citta','città','city','comune','mailingcity','address1:city'],province:['provincia','prov','province','state','mailingstate','county','address1:state/province'],country:['paese','nazione','country','mailingcountry',...DYN_COUNTRY],
-  birthdate:['datadinascita','birthdate','birthday','datanascita','nascita'],lead_source:['origine','fonte','leadsource','originecontatto','fontecontatto'],preferred_language:['lingua','linguapreferita','language','preferredlanguage']},
+  birthdate:['datadinascita','birthdate','birthday','datanascita','nascita'],lead_source:['origine','fonte','fontelead','originelead','leadsource','originecontatto','fontecontatto'],preferred_language:['lingua','linguapreferita','language','preferredlanguage']},
  companies:{division:['dipartimento','divisione','division'],legal_name:['ragionesociale','legalname','denominazione'],account_type:['tipo','tipoazienda','tipologia','type','accounttype'],rating:['valutazione','rating','temperatura'],
-  annual_revenue_cents:['fatturato','fatturatoannuo','annualrevenue','revenue','ricavi'],employees:['dipendenti','numerodipendenti','addetti','employees','numberofemployees'],
+  annual_revenue_cents:['fatturato','fatturatoannuo','fatturatoannuoeur','fatturatoeur','fatturatoannuo(€)','fatturato(€)','annualrevenue','revenue','ricavi'],employees:['dipendenti','numerodipendenti','addetti','employees','numberofemployees'],
   ...withDynamicsAddress(ADDR('billing_',['fatturazione'],['billing'])),...ADDR('shipping_',['spedizione'],['shipping']),
   vat_number:['partitaiva','piva','vat','vatnumber','vatid','partitaivacee','vatregistrationno'],tax_code:['codicefiscale','cf','taxcode','fiscalcode'],pec:['pec','emailpec','indirizzopec'],sdi_code:['sdi','codicesdi','codicedestinatario','codiceunivoco','sdicode'],description:['descrizione','description']}
 };
@@ -61,7 +61,9 @@ function mapRows(kind,parsed,opts){
  if(ext&&kind==='companies')a.name=[...ALIASES.companies.name.filter(x=>x!=='ragionesociale'),'accountname','nomeazienda'];
  if(ext&&kind==='contacts'){a.name=ALIASES.contacts.name;delete a.first;delete a.last}
  const warnings=[];
- for(const [field,names] of Object.entries(a)){const h=parsed.headers.find(x=>names.includes(norm(x)));if(h)col[field]=h}
+ // opts.columns ({field: header}, chosen in the window of sales/crm-import-map.js) replaces the reading of the headers.
+ if(opts&&opts.columns){for(const [field,h] of Object.entries(opts.columns))if(Object.hasOwn(a,field)&&parsed.headers.includes(h))col[field]=h}
+ else for(const [field,names] of Object.entries(a)){const h=parsed.headers.find(x=>names.includes(norm(x)));if(h)col[field]=h}
  const out=[],skipped=[];
  parsed.rows.forEach((r,i)=>{const o={};
   for(const f of Object.keys(a))if(col[f]&&r[col[f]])o[f]=r[col[f]].slice(0,LIMITS[f]||200);
@@ -72,7 +74,7 @@ function mapRows(kind,parsed,opts){
     if(o.last_name&&o.name&&!o.first_name&&!o.name.includes(o.last_name))o.first_name=o.name;
     if(!o.name&&(o.first_name||o.last_name))o.name=[o.first_name,o.last_name].filter(Boolean).join(' ').slice(0,200);
     else if(o.name&&o.last_name&&!o.name.includes(o.last_name))o.name=(o.name+' '+o.last_name).slice(0,200);
-    if(o.birthdate)o.birthdate=isoDate(o.birthdate);
+    if(o.birthdate)o.birthdate=isoDate(serialDate(o.birthdate,true));
    }
    if(kind==='companies'&&!o.name&&o.legal_name)o.name=o.legal_name.slice(0,200);
    // Settore and Ruolo are closed lists: free text goes to the nearest voice. The exact job title
@@ -92,7 +94,7 @@ function mapRows(kind,parsed,opts){
   }
   delete o.first;delete o.last;
   // «Campi aggiunti» (015): opts.custom = { field id: header } from crm-custom-fields.js columnsFor().
-  if(opts&&opts.custom){const cu={};for(const [id,h] of Object.entries(opts.custom)){const v=String(r[h]??'').trim();if(v)cu[id]=v.slice(0,500)}if(Object.keys(cu).length)o.custom=cu}
+  if(opts&&opts.custom){const cu={};for(const [id,h] of Object.entries(opts.custom)){let v=String(r[h]??'').trim();if(v&&opts.dates&&DATE_HEADER.test(h))v=serialDate(v);if(v)cu[id]=v.slice(0,500)}if(Object.keys(cu).length)o.custom=cu}
   if(o.website&&!/^https?:\/\//i.test(o.website))o.website='https://'+o.website.replace(/^\/+/,'');
   if(o.linkedin_url&&!/^https?:\/\//i.test(o.linkedin_url))o.linkedin_url='https://'+o.linkedin_url.replace(/^\/+/,'');
   if(o.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)){skipped.push({line:i+2,why:'email non valida'});return}
@@ -103,6 +105,21 @@ function mapRows(kind,parsed,opts){
  const unknown=parsed.headers.filter(h=>h&&!used.has(h));
  return ext?{rows:out,skipped,columns:col,warnings,unknown}:{rows:out,skipped,columns:col,unknown};
 }
+/* Excel keeps a date as the number of days from 1900 («46203»): in a column whose name says it is a date
+   (sales/crm-import-map.js, opts.dates) it becomes «30/06/2026»; iso=true gives «2026-06-30». Anything else stays as it is. */
+const DATE_HEADER=/\bdat[ae]\b|\bdate\b|scadenz|ultim|prossim|nascita|deadline|due/i;
+function serialDate(v,iso){const s=String(v??'').trim();if(!/^\d{5}(\.\d+)?$/.test(s))return s;const n=Math.floor(Number(s));if(n<20000||n>80000)return s;
+ const d=new Date(Date.UTC(1899,11,30)+n*864e5),p=x=>String(x).padStart(2,'0');return iso?d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate()):p(d.getUTCDate())+'/'+p(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()}
+/* The window that pairs the columns (sales/crm-import-map.js): the fields a file of this kind can fill, and the pairing
+   read from the headers ({field: header}). With «Nome» beside «Cognome», «Nome» is the first name. */
+function fieldsFor(kind){const a={...ALIASES[kind],...EXTENDED[kind]};if(kind==='contacts'){delete a.first;delete a.last}return Object.keys(a)}
+function autoColumns(kind,headers){
+ const a={...ALIASES[kind],...EXTENDED[kind]};if(kind==='contacts'){delete a.first;delete a.last}
+ if(kind==='companies')a.name=[...ALIASES.companies.name.filter(x=>x!=='ragionesociale'),'accountname','nomeazienda'];
+ const col={},taken=new Set();
+ for(const [field,names] of Object.entries(a)){const h=(headers||[]).find(x=>!taken.has(x)&&names.includes(norm(x)));if(h){col[field]=h;taken.add(h)}}
+ if(kind==='contacts'&&col.name&&col.last_name&&!col.first_name){col.first_name=col.name;delete col.name}
+ return col}
 /* Rows of a sheet (header first, arrays of cell texts) → the same shape as parse(). */
 function fromRows(rows){
  const all=(rows||[]).map(r=>(r||[]).map(x=>String(x??'')));
@@ -130,8 +147,9 @@ async function readFile(file){
  if(file.size>2e6)throw Error('File troppo grande: massimo 2 MB.');
  return parse(decode(await file.arrayBuffer()));
 }
-const ACCEPT='.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const api={parse,toCsv,mapRows,safe,isoDate,MAX_ROWS,EXTENDED,fromRows,readFile,decode,ACCEPT};
+// .xls can be chosen too, so that the person reads why it is not imported (the message above) instead of a greyed-out file.
+const ACCEPT='.csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
+const api={parse,toCsv,mapRows,safe,isoDate,MAX_ROWS,EXTENDED,fromRows,readFile,decode,ACCEPT,fieldsFor,autoColumns,serialDate,DATE_HEADER};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.RadixCrmCsv=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
