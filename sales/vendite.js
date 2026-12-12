@@ -225,6 +225,7 @@ function actions(doc,f){
 }
 async function save(){
  const p=V.documentPayload(S.current,S.form);
+ try{const v=S.form&&S.form.lines&&S.form.lines[0]&&String(S.form.lines[0].vat||'').trim();if(v&&/^\d{1,2}([.,]\d{1,2})?$/.test(v)){localStorage.setItem('rx-quote-vat',v);V.setDefaults({vat:v})}}catch{}
  if(p.error){say(p.error,'err');return}
  if(p.nothing){say('Nessuna modifica da salvare.');return}
  await run('Salvataggio',async()=>{
@@ -293,7 +294,7 @@ function productsView(){
  t.append(b);wrap.append(h('div',{class:'vd-scroll'},t));return wrap;
 }
 function productForm(p){
- const f={name:p.name||'',code:p.code||'',description:p.description||'',unit:p.unit||'pz',price:p.id?V.plain(p.unit_price_cents):'',vat:p.id?V.decim(Number(p.vat_rate_bp)/100):'22',active:p.id?p.active:true};
+ const f={name:p.name||'',code:p.code||'',description:p.description||'',unit:p.unit||V.defaults().unit,price:p.id?V.plain(p.unit_price_cents):'',vat:p.id?V.decim(Number(p.vat_rate_bp)/100):V.defaults().vat,active:p.id?p.active:true};
  const inp=(k,attrs)=>h(k==='description'?'textarea':'input',{value:f[k],...attrs,oninput:e=>{f[k]=e.target.value}});
  const form=h('form',{class:'vd-form',onsubmit:async e=>{e.preventDefault();const r=V.productPayload(p,f);if(r.error){say(r.error,'err');return}if(r.nothing){S.product=null;render();return}
   await run('Salvataggio prodotto',async()=>{await post('products',r.action,r.data);S.products=await get('products');S.product=null;render();return 'Prodotto salvato.'})}},
@@ -371,6 +372,10 @@ function settingsView(){
 window.addEventListener('hashchange',route);
 document.addEventListener('DOMContentLoaded',async()=>{
  V.setEnglish(!!(window.RadixI18n&&window.RadixI18n.en));
+ // Outside Italy the defaults are not «22» and «pz»: 20 for a workspace in sterling (the currency kept by the CRM in this
+ // browser), «units» in English; the rate last saved in a document here wins (per browser, no setting to fill in).
+ {const en=!!(window.RadixI18n&&window.RadixI18n.en);let cur='',last='';try{cur=localStorage.getItem('rx-ws-currency')||'';last=localStorage.getItem('rx-quote-vat')||''}catch{}
+  V.setDefaults({vat:last||(cur==='GBP'?'20':cur&&cur!=='EUR'?'0':'22'),unit:en?'units':'pz'})}
  $('vd-workspace').addEventListener('change',e=>{S.workspace=e.target.value;wsMemo.set(S.workspace);S.current=null;S.form=null;loadAll()});
  try{if(await loadWorkspaces())await loadAll();else{S.loaded=true;render()}}
  catch(e){S.loaded=true;say(e.message,'err');render()}

@@ -21,6 +21,9 @@ const VAT_RATES=Object.freeze([2200,1000,500,400,0]);
    «1,200.50», so the parsers follow the mode: grouping «,» and decimal «.» in English, the opposite in Italian.
    In each mode the other notation's grouping with three decimals («12,345» in Italian) is refused, as before. */
 let EN=false;const setEnglish=on=>{EN=!!on};
+// Defaults of a new line and a new product: VAT 22 and «pz» in Italy; a workspace that sells elsewhere sets its own
+// (sales/vendite.js: 20 for a sterling workspace, «units» in English, then the last rate the person used).
+const DEF={vat:'22',unit:'pz'};const setDefaults=d=>{if(d&&typeof d.vat==='string'&&/^\d{1,2}([.,]\d{1,2})?$/.test(d.vat))DEF.vat=d.vat;if(d&&typeof d.unit==='string'&&d.unit.trim())DEF.unit=d.unit.trim().slice(0,20)};const defaults=()=>({vat:DEF.vat,unit:DEF.unit});
 const marks=()=>EN?{g:',',d:'.',o:','}:{g:'.',d:',',o:'.'};
 // «12.500», «12500,50», «€ 1.200», «99.9» (English: «12,500.00», «1,200.5», «99,9») → cents; '' → 0; anything else → null.
 function cents(v){
@@ -70,7 +73,7 @@ function priceOf(product,entries,bookId){
 function lineFromProduct(product,entries,bookId){
  return {product_id:product.id,description:product.description?product.name+' · '+product.description:product.name,quantity:'1',unit:product.unit||'pz',price:plain(priceOf(product,entries,bookId)),discount:'',vat:String(Number(product.vat_rate_bp??2200)/100).replace('.',',')};
 }
-const emptyLine=()=>({product_id:null,description:'',quantity:'1',unit:'pz',price:'',discount:'',vat:'22'});
+const emptyLine=()=>({product_id:null,description:'',quantity:'1',unit:DEF.unit,price:'',discount:'',vat:DEF.vat});
 // The decimal mark the inputs show: «,» in Italian, «.» in English; the thousands separator is dropped.
 const decim=n=>EN?String(n):String(n).replace('.',',');
 const lineForm=l=>({product_id:l.product_id||null,description:l.description||'',quantity:qtyText(l.quantity).replace(EN?/,/g:/\./g,''),unit:l.unit||'pz',price:plain(l.unit_price_cents),discount:l.discount_bp?decim(l.discount_bp/100):'',vat:decim(Number(l.vat_rate_bp)/100)});
@@ -85,7 +88,7 @@ function cleanLines(rows){
   const q=qty(r.quantity);if(q===null)return {error:n+'quantità non valida (per esempio 2 oppure 1,5).'};
   const p=cents(r.price);if(p===null)return {error:n+'prezzo non valido (per esempio 1.200 o 99,90).'};
   const d=bp(r.discount);if(d===null)return {error:n+'sconto non valido (da 0 a 100%).'};
-  const v=bp(r.vat);if(v===null)return {error:n+'aliquota IVA non valida (per esempio 22).'};
+  const v=bp(r.vat);if(v===null)return {error:n+'aliquota IVA non valida (per esempio 22, oppure 0).'};
   const l={description:str(r.description).slice(0,1000),quantity:q,unit:str(r.unit).slice(0,20)||'pz',unit_price_cents:p,discount_bp:d,vat_rate_bp:v};
   if(r.product_id)l.product_id=r.product_id;
   out.push(l);
@@ -135,7 +138,7 @@ function formOf(doc){
 function productPayload(p,form){
  const name=str(form.name);if(!name)return {error:'Scrivi il nome del prodotto o servizio.'};
  const price=cents(form.price);if(price===null)return {error:'Prezzo non valido (per esempio 1.200 o 99,90).'};
- const vat=bp(form.vat);if(vat===null)return {error:'Aliquota IVA non valida (per esempio 22).'};
+ const vat=bp(form.vat);if(vat===null)return {error:'Aliquota IVA non valida (per esempio 22, oppure 0).'};
  const code=str(form.code);if(code&&!/^[\p{L}\p{N}._\-/ ]{1,60}$/u.test(code))return {error:'Codice: fino a 60 caratteri tra lettere, numeri, punto, trattino o barra.'};
  const d={name:name.slice(0,200),code:code||null,description:str(form.description).slice(0,4000)||null,unit:str(form.unit).slice(0,20)||'pz',unit_price_cents:price,vat_rate_bp:vat,active:form.active!==false};
  if(!p?.id)return {action:'create',data:Object.fromEntries(Object.entries(d).filter(([,v])=>v!==null))};
@@ -179,6 +182,6 @@ function counts(rows,kind){const c={};for(const [k] of (kind==='invoice'?INVOICE
 function openValue(rows,kind){return (rows||[]).filter(r=>kind==='invoice'?r.status==='emessa':r.status==='inviato').reduce((s,r)=>s+Number(r.total_cents||0),0)}
 function overdue(doc,now){return doc.kind==='invoice'&&doc.status==='emessa'&&doc.due_date&&doc.due_date<today(now)}
 
-const api={QUOTE,INVOICE,LABEL,MOVES,VAT_RATES,ISSUER,BRAND,brandOf,setEnglish,decim,moves,editable,label,cents,bp,qty,euro,plain,pct,qtyText,lineGross,lineNet,totals,priceOf,lineFromProduct,emptyLine,lineForm,cleanLines,documentPayload,apiLine,today,addDays,newDocument,formOf,productPayload,settingsPayload,party,kindName,docName,filter,counts,openValue,overdue};
+const api={QUOTE,INVOICE,LABEL,MOVES,VAT_RATES,ISSUER,BRAND,brandOf,setEnglish,setDefaults,defaults,decim,moves,editable,label,cents,bp,qty,euro,plain,pct,qtyText,lineGross,lineNet,totals,priceOf,lineFromProduct,emptyLine,lineForm,cleanLines,documentPayload,apiLine,today,addDays,newDocument,formOf,productPayload,settingsPayload,party,kindName,docName,filter,counts,openValue,overdue};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.RadixVenditeCore=api;
 })(typeof window==='object'?window:globalThis);

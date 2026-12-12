@@ -179,7 +179,7 @@ function build(d,redraw){const C=A(),range=currentRange(),a=C.analyze(d,range,Da
   const totStage=a.stages.reduce((s,x)=>s+x.value,0);
   const p1=panel('Pipeline per fase','an-stages','Valore aperto in ogni fase, con quota e numero di trattative');
   p1.append(hbars({label:'Valore aperto per fase',yTitle:'Fase',xTitle:'Valore aperto (€)',rows:a.stages.map((s,j)=>({label:s.title,bars:[{segs:[{v:s.value,c:STAGE_TONES[j%5]}],text:eur(s.value)+' · '+pct(s.value,totStage)+'%'}]})),full:eurFull,empty:'Nessun valore aperto nel periodo.',take:T.stages(a,eur)}));
-  const late2=a.stages.slice(-2);if(totStage&&late2.length===2)p1.append(E('p','Nelle ultime due fasi ('+late2.map(s=>s.title.toLowerCase()).join(' e ')+'): '+pct(late2[0].value+late2[1].value,totStage)+'% del valore, '+(late2[0].count+late2[1].count)+' trattative.','an-note'));
+  const late2=a.stages.slice(-2);if(totStage&&late2.length===2)p1.append(E('p','Nelle ultime due fasi ('+late2.map(s=>s.title).join(', ')+'): '+pct(late2[0].value+late2[1].value,totStage)+'% del valore, '+(late2[0].count+late2[1].count)+' trattative.','an-note'));
   const p2=panel('Pipeline per mese di chiusura','an-bars','Valore aperto per mese, diviso per fase');
   p2.append(hbars({label:'Valore aperto per mese di chiusura prevista e fase',yTitle:'Mese di chiusura',xTitle:'Valore aperto (€)',rows:a.months.map(m=>({label:MNL(m.month),bars:[{segs:m.byStage.map((v,j)=>({v,c:STAGE_TONES[j%5],name:a.stageTitles[j]})),text:m.total?eur(m.total):DASH}]})),full:eurFull,legend:a.stageTitles.map((t,j)=>[t,STAGE_TONES[j%5]]),empty:'Nessuna chiusura prevista nel periodo.',take:T.months(a,eur)}));
   g1.append(p1,p2);sp.append(g1);
@@ -224,7 +224,7 @@ function build(d,redraw){const C=A(),range=currentRange(),a=C.analyze(d,range,Da
   const sf=section('Previsioni','Da oggi in avanti, su tutte le trattative aperte e sullo storico: non cambiano con il periodo.','an-sec-fc');
   const fp=panel('Previsione','an-forecast','Tutte le trattative aperte pesate per probabilità (dell’opportunità o, se assente, della fase)');const fl=(x,y)=>line(fp,x,y);
   fl('Previsione ponderata',fc.open.withProbability?eur(fc.open.weighted):DASH);fl('Pipeline aperta',fc.open.count?eur(fc.open.total)+' · '+fc.open.count+' opp.':DASH);
-  fl('Aperte senza probabilità',fc.open.withoutProbability+(fc.open.count?' su '+fc.open.count:''));if(fc.open.withoutProbability)fp.append(E('p','Escluse dalla previsione: imposta la probabilità sull’opportunità o sulla fase.','an-note'));
+  fl('Aperte senza probabilità',fc.open.withoutProbability+(fc.open.count?' / '+fc.open.count:''));if(fc.open.withoutProbability)fp.append(E('p','Escluse dalla previsione: imposta la probabilità sull’opportunità o sulla fase.','an-note'));
   fl('Vinte (tutto lo storico)',fc.won.count+' · '+eur(fc.won.total));fl('Perse (tutto lo storico)',fc.lost.count+' · '+eur(fc.lost.total));
   if(fc.closed)fl('Tasso di vittoria (tutto lo storico)',pct(fc.won.count,fc.closed)+'% ('+fc.won.count+' su '+fc.closed+' chiuse)');else fp.append(E('p','Nessuna trattativa chiusa (vinta o persa): tasso di vittoria non calcolabile.','an-note'));
   const cl=closings(all,d.stages,Date.now()),mon=m=>MN[Number(m.slice(5))-1]+' '+m.slice(0,4);
