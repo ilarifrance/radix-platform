@@ -20,7 +20,29 @@
       root.document.documentElement.setAttribute('data-product', api.ENV_VALUE);
       var head = function () { api.applyHead(root.document); };
       if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', head); else head();
+      settle(root);
     }
+  }
+  /* A product page is shown once, when its frame is in place (Francesco, 12/12: pages that open and then move).
+     The top bar, the menu and the language button are added by scripts right after the page is read, and each one
+     pushed the rest a few pixels. Until the page has stopped changing for QUIET ms after it was read it stays
+     hidden (set from the script: the CSP allows it, and no stylesheet has to be loaded first); never longer than
+     MAX ms after it was read, or HARD ms in all. Data that arrives later is drawn in place by each page. */
+  function settle(root) {
+    var doc = root.document, el = doc.documentElement, QUIET = 120, MAX = 1200, HARD = 3000;
+    if (!el || !el.style || typeof root.MutationObserver !== 'function' || typeof root.setTimeout !== 'function') return;
+    var obs = null, quiet = 0, done = false;
+    var show = function () { if (done) return; done = true; root.clearTimeout(quiet); if (obs) obs.disconnect(); el.style.visibility = ''; el.classList.remove('so-settling'); };
+    var tick = function () { root.clearTimeout(quiet); quiet = root.setTimeout(show, QUIET); };
+    var watch = function () {
+      if (done || !doc.body) return show();
+      obs = new root.MutationObserver(tick); obs.observe(doc.body, { childList: true, subtree: true });
+      root.setTimeout(show, MAX); tick();
+    };
+    el.style.visibility = 'hidden'; el.classList.add('so-settling');
+    root.setTimeout(show, HARD);
+    // After the deferred scripts have run (they run before DOMContentLoaded).
+    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch); else watch();
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   var HOST_RE = /^(?:sales-orbis[.-]|(?:app\.)?salesorbis\.|crm\.)/i;

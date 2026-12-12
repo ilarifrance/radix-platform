@@ -33,6 +33,10 @@ async function init(){
 async function workspace(){const gen=++S.gen;S.mailbox='';S.items=[];S.open=null;S.crmReady=false;drawList();drawRead();status('Caricamento delle caselle…');
  let boxes=[];try{boxes=(await get({entity:'mailboxes',workspace:S.workspace})).rows||[]}catch(e){if(gen===S.gen)status(e.message,true);return}
  if(gen!==S.gen)return;S.mailboxes=boxes.filter(m=>m.provider==='microsoft');const sel=$('pm-mailbox');sel.replaceChildren();
+ // Mailboxes that send but are not read here (Google sends email and syncs the calendar only; Francesco, 12/12:
+ // «quella di gmail dov'è?»): said in a line under the status, instead of leaving them out without a word.
+ {const others=boxes.filter(m=>m.provider!=='microsoft'&&m.from_email).map(m=>m.from_email);$('pm-others')?.remove();
+  if(others.length){const n=E('p',(others.length===1?'La casella '+others[0]+' invia le email e, se è Google, sincronizza il calendario, ma la sua posta non si legge qui':'Le caselle '+others.join(', ')+' inviano le email e, se sono Google, sincronizzano il calendario, ma la loro posta non si legge qui')+': in questa pagina si leggono le caselle Microsoft 365.','pm-others');n.id='pm-others';$('pm-status').after(n)}}
  if(!S.mailboxes.length){sel.disabled=true;sel.append(E('option','Nessuna casella Microsoft'));
   // Not an error: the first step of the setup, with the link to where it is done.
   status('Nessuna casella Microsoft 365 collegata in questo workspace. Collegala con «Collega con Microsoft 365» in ');

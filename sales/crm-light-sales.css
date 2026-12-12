@@ -347,6 +347,11 @@ html:has(#content>#dashboard.rx-view):not(.pv-on) #crm-boot,html:has(#content>#t
 html:has(#content>#companies.rx-view:not(.lv-ready)) #crm-boot,html:has(#content>#contacts.rx-view:not(.lv-ready)) #crm-boot{display:flex!important;animation:crm-hide 0s 5s forwards}
 @keyframes crm-reveal{to{visibility:visible}}
 @keyframes crm-hide{to{visibility:hidden;height:0;overflow:hidden}}
+/* A section of /crm is shown only when complete (sales/crm-switch.js): hidden while it is being drawn, the skeleton
+   only when that takes more than a quarter of a second. */
+html.rx-switching #content>section,html.rx-switching #content>aside.reminder{visibility:hidden!important;animation:none!important}
+html.rx-switching #crm-boot{display:flex!important;visibility:hidden;height:auto!important;animation:crm-switch-wait 0s .25s forwards!important}
+@keyframes crm-switch-wait{to{visibility:visible}}
 /* «Azioni ▾» of the CRM lists (sales/crm-actions-menu.js). */
 .row>details.crm-actions{position:relative;margin:0}
 .row>details.crm-actions>summary{list-style:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border:1px solid var(--crm-line);border-radius:8px;background:var(--crm-card);color:var(--crm-text);font-size:13.5px;font-weight:600;cursor:pointer;user-select:none}

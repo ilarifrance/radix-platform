@@ -40,7 +40,9 @@ const COLUMNS=Object.freeze({
    setCustom() is called with the definitions; every helper below sees them through cols(). */
 const EXTRA={contacts:[],companies:[]};
 function setCustom(kind,defs){if(!EXTRA[kind])return;EXTRA[kind]=list(defs).filter(d=>d&&d.entity===kind&&d.id).map(d=>Object.freeze({id:'cf:'+d.id,label:text(d.label)||'Campo',hidden:true,custom:d.id}))}
-const cols=kind=>[...(COLUMNS[kind]||[]),...(EXTRA[kind]||[])];
+// Sales Orbis: no «Dipartimento» column (the field does not exist there).
+const NO_DIVISION=typeof window!=='undefined'&&!!(window.RadixCrmProduct&&window.RadixCrmProduct.here&&window.RadixCrmProduct.here());
+const cols=kind=>[...(COLUMNS[kind]||[]),...(EXTRA[kind]||[])].filter(c=>!(NO_DIVISION&&c.id==='division'));
 /* Saved views: fixed filters over the loaded rows. «recent» = created in the last 30 days, newest first. */
 const VIEWS=Object.freeze({
  contacts:Object.freeze([
@@ -140,7 +142,7 @@ function apply(kind,rows,state,now){const s=state||{};return sortRows(kind,list(
 const storageKey=(workspace,kind)=>'radix-crm-list:'+String(workspace||'')+':'+kind;
 // opts.score false: no score column; opts.added false: the archive has no 011 fields, so no such columns.
 function columnsFor(kind,opts){return cols(kind).filter(c=>!(c.needsScore&&opts&&opts.score===false)&&!(c.added&&opts&&opts.added===false))}
-function defaults(kind){const cols=COLUMNS[kind]||[];return {view:'all',division:'',mode:'table',columns:cols.filter(c=>!c.hidden).map(c=>c.id),sort:{key:'name',dir:'asc'}}}
+function defaults(kind){const cols=(COLUMNS[kind]||[]).filter(c=>!(NO_DIVISION&&c.id==='division'));return {view:'all',division:'',mode:'table',columns:cols.filter(c=>!c.hidden).map(c=>c.id),sort:{key:'name',dir:'asc'}}}
 function normalize(kind,saved){
  const def=defaults(kind);if(!saved||typeof saved!=='object')return def;
  const all=cols(kind),ids=new Set(all.map(c=>c.id)),views=(VIEWS[kind]||[]).map(v=>v.id);

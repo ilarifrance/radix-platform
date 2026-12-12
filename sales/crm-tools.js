@@ -354,7 +354,8 @@ window.RadixCrmTools={
   // The tasks view keeps only the heading row visible, so the rule lives there.
   else if(entity==='tasks'&&app().writable('tasks')){const bar=followUpBar(),auto=automationsPanel();
    // Sales Orbis: the follow-up rule sits inside «Automazioni», so the header keeps only the title and the two buttons.
-   if(auto&&window.RadixCrmProduct&&window.RadixCrmProduct.here()){auto.querySelector('summary').after(bar);head.append(auto)}else{head.append(bar);if(auto)head.append(auto)}}
+   // 12/12: the separate «Crea attività di follow-up» bar is gone there, the suggestion «Trattativa ferma» does the same.
+   if(auto&&window.RadixCrmProduct&&window.RadixCrmProduct.here()){head.append(auto)}else{head.append(bar);if(auto)head.append(auto)}}
  },
  card(entity,row,c,readonly){
   if(entity==='tickets')window.RadixCrmSla?.mount(c,row);

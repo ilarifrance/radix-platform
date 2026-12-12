@@ -14,7 +14,7 @@ test('command: only the currency, only a known code, upper case',()=>{
 });
 test('handle: every member reads, owner/admin change; before migration 021 euro and a clear 503',async()=>{
   let cur='EUR';const sql=async(q,p)=>{if(/^UPDATE/.test(q))cur=p[1];return [{currency:cur}]};
-  assert.deepEqual((await W.handle({workspace:ws},{sql,role:'viewer',method:'GET'})).settings,{currency:'EUR',second_currency:null,exchange_rate:null,plan:'prova',limits:{ai:100,lead:50,send:300},usage:{ai:0,lead:0,send:0}});
+  assert.deepEqual((await W.handle({workspace:ws},{sql,role:'viewer',method:'GET'})).settings,{currency:'EUR',second_currency:null,exchange_rate:null,plan:'prova',limits:{ai:100,lead:0,send:0},usage:{ai:0,lead:0,send:0}});
   await assert.rejects(W.handle({workspace:ws,data:{currency:'GBP'}},{sql,role:'member',method:'POST'}),e=>e.status===403);
   const r=await W.handle({workspace:ws,data:{currency:'GBP'}},{sql,role:'admin',method:'POST'});
   assert.equal(r.settings.currency,'GBP');assert.deepEqual(r.rows,[r.settings]);

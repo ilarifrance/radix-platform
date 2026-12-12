@@ -33,7 +33,7 @@ function draw() {
   const G = window.RadixCrmGuide, O = window.RadixCrmOnboarding, a = app(); if (!G || !O || !a) return;
   busy = true;
   let plan = ''; try { plan = localStorage.getItem('rx-ws-plan') || ''; } catch { /* storage blocked */ }
-  const gs = G.groups(data(), O, { lead: !['completo', 'avanzato'].includes(plan), product: true }), pr = G.progress(gs), nx = G.next(gs);
+  const gs = G.groups(data(), O, { lead: !['prova', 'completo', 'avanzato'].includes(plan), product: true }), pr = G.progress(gs), nx = G.next(gs);
   s.replaceChildren();
   const head = E('div', undefined, 'row'); head.append(E('h2', 'Guida alla configurazione')); s.append(head);
   const top = E('div', undefined, 'gd-top');

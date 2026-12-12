@@ -136,7 +136,14 @@ function openDetail(ctx){
   const openTasks=r.tasks.filter(t=>t.status!=='done').sort((a,b)=>String(a.due_at||'9').localeCompare(String(b.due_at||'9')));
   if(!openTasks.length)ts.append(E('p','Nessuna attività aperta.','df-note'));
   openTasks.slice(0,8).forEach(t=>ts.append(E('p',(t.title||'Attività')+' · '+(t.due_at?day(t.due_at):'senza scadenza'),'df-item')));
-  body.append(ts);
+  // «Aggiungi attività» (sales/crm-activity.js): one window, da fare or già fatta, kind, day and time. With it the
+  // activities come first in the panel: what to do next is what one opens a deal for.
+  const A=window.RadixCrmActivity;
+  if(A&&ctx.canWrite&&open1){const add=E('button','Aggiungi attività','df-ok df-add-act');add.type='button';
+   add.onclick=()=>A.open({name:deal.title,who:(r.contact&&r.contact.name)||(r.company&&r.company.name)||deal.title,links:{opportunity_id:deal.id,company_id:deal.company_id||null,contact_id:deal.contact_id||null},members:[],me:ctx.assignee||deal.owner_id||null,
+    post:(entity,data)=>post(ctx.workspace,entity,'create',data),onDone:async msg=>{if(ctx.onDone)await ctx.onDone(msg);openDetail(ctx)}});
+   ts.append(add);body.prepend(ts)}
+  else body.append(ts);
   // Meeting notes first, whole: they are what the team reads again before the next call.
   const ms=E('section',undefined,'df-sec');ms.append(E('h3','Note di riunione'));
   const meets=r.interactions.filter(i=>i.kind==='meeting').sort((a,b)=>String(b.occurred_at||'').localeCompare(String(a.occurred_at||'')));
@@ -149,12 +156,13 @@ function openDetail(ctx){
   if(!ints.length)is.append(E('p','Nessuna interazione registrata.','df-note'));
   ints.slice(0,6).forEach(i=>{const p=E('p',undefined,'df-item');p.append(E('b',(i.title||C.kindLabel(i.kind))),' · '+day(i.occurred_at));if(i.body)p.append(E('br'),i.body.length>240?i.body.slice(0,240)+'…':i.body);is.append(p)});
   body.append(is);
-  if(ctx.canWrite&&open1){
+  if(ctx.canWrite&&open1&&!window.RadixCrmActivity){
    const sec=E('section',undefined,'df-sec');sec.append(E('h3','Aggiungi'));
    const bar=E('div',undefined,'df-bar');
    const act=E('button','Registra attività svolta');act.type='button';act.onclick=()=>quickAdd(ctx,'activity',()=>openDetail(ctx));
    const rem=E('button','Nuovo promemoria');rem.type='button';rem.onclick=()=>quickAdd(ctx,'task',()=>openDetail(ctx));
-   bar.append(act,rem);sec.append(bar);body.append(sec);
+   bar.append(act,rem);
+   sec.append(bar);body.append(sec);
   }
   const more=E('p',undefined,'df-note');// The full record (fields, contact journey, activities): Sales Orbis shows the CRM at /crm.
   const crm=window.RadixCrmProduct&&window.RadixCrmProduct.here()?'/crm':'/radix-sales.html';

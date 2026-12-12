@@ -152,6 +152,20 @@ function composerPanel(ctx){
   const mb=B('📝 Nota di riunione',()=>{if(a.state.busy)return;window.RadixDealFlow.meetingNote({workspace:a.state.workspace,name:ctx.title,link,assignee:a.state.me||null,say:a.error,
    onDone:async()=>{await a.refresh(false);await a.openCustomer?.(ctx.subject,{id:ctx.id,name:ctx.title});a.notice('Nota di riunione salvata su «'+ctx.title+'».')}})},'crm-rec-call crm-rec-meet');
   mb.title='Scrivi le note di una riunione: restano nello storico di questa scheda';box.append(mb)}
+ // Sales Orbis (12/12): one «Aggiungi attività» window (da fare or già fatta, kind, day and time) instead of four tabs
+ // that each asked for a title; the email form stays, opened by «Scrivi email».
+ const A=window.RadixCrmActivity;
+ if(A&&window.RadixCrmProduct?.here?.()){
+  const who=core.counterpart(ctx.subject,rec,ctx.rows)||ctx.title;
+  const add=(mode)=>{if(a.state.busy)return;A.open({name:ctx.title,who,mode,links:core.recordLinks(ctx.subject,rec),members:a.writable('tasks')?a.rows('members'):[],me:a.state.me||null,
+   post:(entity,data)=>a.api(entity,{body:{workspace:a.state.workspace,entity,action:'create',data}}),
+   onDone:async msg=>{await a.refresh(false);await a.openCustomer?.(ctx.subject,{id:ctx.id,name:ctx.title});a.notice(msg)}})};
+  h.textContent='Attività';
+  const main=B('Aggiungi attività',()=>add('todo'),'primary crm-rec-add');const mail=B('Scrivi email',()=>{body.hidden=!body.hidden;if(!body.hidden)body.replaceChildren(form(ctx,rec,'email',a.writable('tasks')))},'crm-rec-mail');
+  const row=E('div',undefined,'crm-rec-addbar');row.append(main,mail);body.hidden=true;box.append(row,body);
+  if(callLink&&callLink.href.startsWith('tel:'))callLink.addEventListener('click',()=>add('done'));
+  return box;
+ }
  box.append(bar,body);show(tabs.get(key)||'email');
  if(callLink&&callLink.href.startsWith('tel:'))callLink.addEventListener('click',()=>show('call'));
  return box;

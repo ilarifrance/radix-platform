@@ -170,3 +170,6 @@
 .crm-rec-main .crm-journey .cj-cols{display:none}
 .crm-rec-main .crm-journey .cj-opps{margin-bottom:0}
 .crm-rec-page .crm-rec-back::before{content:"‹";margin-right:6px}
+/* Sales Orbis: «Aggiungi attività» and «Scrivi email» instead of the four tabs (12/12). */
+.crm-rec-addbar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.crm-rec-addbar .crm-rec-add{min-height:46px;padding:10px 18px}

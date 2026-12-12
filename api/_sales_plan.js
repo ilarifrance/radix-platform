@@ -1,9 +1,10 @@
 'use strict';
 /* Sales Orbis plans (migration sales 023) and their monthly limits per user (migration sales 024). Prices include VAT.
-   - «completo» (8 €): the whole CRM, without the Copilota and without Lead Intelligence.
+   - «completo» (8 €): the whole CRM, without the Copilota, Lead Intelligence and the email campaigns.
    - «avanzato» (17 €): the CRM and the Copilota.
-   - «extreme» (59 €): the CRM, the Copilota and Lead Intelligence.
-   - «prova»: the trial, everything, with smaller limits.
+   - «extreme» (59 €): the CRM, the Copilota, Lead Intelligence and the email campaigns.
+   - «prova»: the trial, what «avanzato» includes (Francesco, 12/12: the free trial is on the middle plan; Lead
+     Intelligence and Campagne are shown as «solo Extreme»), with smaller limits.
    Limits are per user, per workspace and per calendar month (Europe/Rome), counted in sales_plan_usage:
    «ai» = requests to the AI (/api/chat), «lead» = contacts sent to a paid email provider, «send» = emails queued.
    Only the product applies them (api/_product.js); on RADIX every workspace has everything, without limits.
@@ -14,22 +15,23 @@ const DEFAULT = 'prova';
 const NO_COLUMN = 'extreme';
 const NAMES = Object.freeze({ prova: 'Prova', completo: 'Completo', avanzato: 'Avanzato', extreme: 'Extreme' });
 // What each plan includes beyond the CRM itself.
-const FEATURES = Object.freeze({ copilot: Object.freeze(['prova', 'avanzato', 'extreme']), lead: Object.freeze(['prova', 'extreme']) });
+const FEATURES = Object.freeze({ copilot: Object.freeze(['prova', 'avanzato', 'extreme']), lead: Object.freeze(['extreme']), campaigns: Object.freeze(['extreme']) });
 // Monthly limits per user (docs/sales-orbis.md, «Piani»: the margins behind these numbers).
 const LIMITS = Object.freeze({
-  prova: Object.freeze({ ai: 100, lead: 50, send: 300 }),
-  completo: Object.freeze({ ai: 0, lead: 0, send: 1000 }),
-  avanzato: Object.freeze({ ai: 140, lead: 0, send: 1000 }),
+  prova: Object.freeze({ ai: 100, lead: 0, send: 0 }),
+  completo: Object.freeze({ ai: 0, lead: 0, send: 0 }),
+  avanzato: Object.freeze({ ai: 140, lead: 0, send: 0 }),
   extreme: Object.freeze({ ai: 350, lead: 300, send: 1500 })
 });
 // Monthly ceilings for a whole workspace, whatever the number of users: only the trial has them, because anyone can open
-// one and invite colleagues without paying (about 9 € of AI and 3,50 € of paid searches at most, per trial workspace).
-const WORKSPACE_LIMITS = Object.freeze({ prova: Object.freeze({ ai: 300, lead: 100, send: 600 }) });
+// one and invite colleagues without paying (about 9 € of AI at most, per trial workspace).
+const WORKSPACE_LIMITS = Object.freeze({ prova: Object.freeze({ ai: 300 }) });
 const METRICS = Object.freeze(['ai', 'lead', 'send']);
 // The /api/sales resources of Lead Intelligence (lead-intelligence.html and its scripts).
 const LEAD_ENTITIES = Object.freeze(['lead_lists', 'lead_contact_jobs', 'lead_growth_projects', 'lead_public_lookup', 'lead_provider_status',
   'lead_import_token', 'email_finder']);
 const LOCKED = 'Lead Intelligence è inclusa nel piano Extreme: chiedi all’owner del workspace di passare a Extreme.';
+const CAMPAIGNS_LOCKED = 'Le campagne email sono incluse nel piano Extreme: chiedi all’owner del workspace di passare a Extreme.';
 const COPILOT_LOCKED = 'Il Copilota è incluso nei piani Avanzato ed Extreme: chiedi all’owner del workspace di cambiare piano.';
 const OVER = Object.freeze({
   ai: 'Hai usato tutte le richieste al Copilota di questo mese previste dal piano. Si azzerano il primo del mese, oppure l’owner può passare a un piano più ampio.',
@@ -146,7 +148,7 @@ async function meter(sql, { workspace, user, product, env = process.env }) {
     limits: lim,
     async take(metric, n) {
       if (trial && trial.expired) throw new LimitError(402, TRIAL_OVER);
-      if (!lim[metric]) throw new LimitError(403, metric === 'ai' ? COPILOT_LOCKED : metric === 'lead' ? LOCKED : OVER.send);
+      if (!lim[metric]) throw new LimitError(403, metric === 'ai' ? COPILOT_LOCKED : metric === 'lead' ? LOCKED : CAMPAIGNS_LOCKED);
       if (!(await take(sql, { workspace, user, metric, n, limit: lim[metric] }))) throw new LimitError(429, OVER[metric]);
       // The ceiling of the workspace, checked after the user's own: what went over is given back at once.
       const cap = (WORKSPACE_LIMITS[plan] || {})[metric];
@@ -176,5 +178,5 @@ async function aiWorkspace(sql, user, wanted) {
   }
   return best;
 }
-module.exports = { TRIAL_OVER, COST, WORKSPACE_BUDGET_EUR, PRODUCT_BUDGET_EUR, OVER_BUDGET, PRODUCT_PAUSED, productBudget, spent, readOnly, WORKSPACE_LIMITS, OVER_TRIAL, workspaceUsed, TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, OVER, NOT_READY, LimitError,
+module.exports = { TRIAL_OVER, COST, WORKSPACE_BUDGET_EUR, PRODUCT_BUDGET_EUR, OVER_BUDGET, PRODUCT_PAUSED, productBudget, spent, readOnly, WORKSPACE_LIMITS, OVER_TRIAL, workspaceUsed, TRIAL_WARN_DAYS, trialState, trialOf, PLANS, DEFAULT, NO_COLUMN, NAMES, FEATURES, LIMITS, METRICS, LEAD_ENTITIES, LOCKED, COPILOT_LOCKED, CAMPAIGNS_LOCKED, OVER, NOT_READY, LimitError,
   has, limits, planOf, gate, take, give, usage, meter, aiWorkspace };

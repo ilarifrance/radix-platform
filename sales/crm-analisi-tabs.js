@@ -13,7 +13,8 @@ function place(){for(const id of ['analytics','report']){const s=document.getEle
   // Sales Orbis: the two tabs are one page, so the title does not change with the tab.
   if(PRODUCT){const h=row.querySelector('h2');if(h&&h.dataset.an!=='1'){h.textContent='Analisi';h.dataset.an='1'}}const cur=s.querySelector(':scope>nav.an-tabs');
   if(cur&&cur.previousElementSibling===row)continue;if(cur)cur.remove();row.after(tabs('#'+id))}}
-let q=false;const later=()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;place()})};
-new MutationObserver(later).observe(content,{childList:true,subtree:true});
-addEventListener('hashchange',later);later();
+// Placed in the same turn the page is drawn (the observer runs before the browser paints), so the title and the
+// tabs never appear one frame late and push the page down. place() changes nothing when all is in place.
+new MutationObserver(place).observe(content,{childList:true,subtree:true});
+addEventListener('hashchange',place);place();
 })();

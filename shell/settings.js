@@ -267,10 +267,10 @@ async function currencyCard(manage){
  c.append(a,msg);return c;
 }
 // Sales Orbis: the plan of the workspace (api/_sales_plan.js), read only; it is changed by whoever sells it.
-const PLAN_TEXT={prova:['Prova','Tutto incluso, Copilota e Lead Intelligence compresi, per il periodo di prova.'],
- completo:['Completo','Il CRM completo: aziende, contatti, pipeline, attività, posta, campagne e vendite. Il Copilota è nei piani Avanzato ed Extreme.'],
- avanzato:['Avanzato','Il CRM completo e il Copilota. Lead Intelligence è nel piano Extreme.'],
- extreme:['Extreme','Il CRM completo, il Copilota e Lead Intelligence.']};
+const PLAN_TEXT={prova:['Prova','Il CRM completo e il Copilota, per il periodo di prova. Lead Intelligence e le campagne email sono nel piano Extreme.'],
+ completo:['Completo','Il CRM completo: aziende, contatti, pipeline, attività, posta e vendite. Il Copilota è nei piani Avanzato ed Extreme.'],
+ avanzato:['Avanzato','Il CRM completo e il Copilota. Lead Intelligence e le campagne email sono nel piano Extreme.'],
+ extreme:['Extreme','Il CRM completo, il Copilota, Lead Intelligence e le campagne email.']};
 // Price per user per month, in euro (the amount charged is the one of the Stripe price: STRIPE_PRICE_* on the server).
 const PLAN_PRICE={completo:8,avanzato:17,extreme:59};
 // The monthly limits of the plan, for the signed-in user (api/_sales_plan.js).

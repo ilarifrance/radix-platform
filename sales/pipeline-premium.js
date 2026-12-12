@@ -187,23 +187,31 @@ function setupRows(){const ol=$('setup-cols');ol.replaceChildren();
   prob.value=c.probability??'';prob.inputMode='numeric';prob.maxLength=3;prob.placeholder='—';prob.setAttribute('aria-label','Probabilità % della colonna '+(i+1));prob.oninput=()=>{c.probability=prob.value};
   const tool=(t,label,fn,off)=>{const b=E('button',t,'setup-tool');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.disabled=!!off;b.onclick=fn;return b};
   const n=c.id?state.deals.filter(d=>d.stage_id===c.id).length:0;
+  // The activity the CRM creates by itself when a deal enters this column, with its deadline in days.
+  const auto=E('div',undefined,'setup-auto'),what=E('input'),days=E('input');c.task=c.task||{title:'',days:''};
+  what.value=c.task.title;what.maxLength=200;what.placeholder='Nessuna attività automatica';what.setAttribute('aria-label','Attività automatica della colonna '+(i+1));what.oninput=()=>{c.task.title=what.value;if(what.value&&!days.value){days.value='1';c.task.days='1'}};
+  days.value=c.task.days??'';days.inputMode='numeric';days.maxLength=3;days.placeholder='1';days.setAttribute('aria-label','Giorni per l’attività della colonna '+(i+1));days.oninput=()=>{c.task.days=days.value};
+  auto.append(E('span','Quando entra qui crea','setup-auto-l'),what,E('span','entro','setup-auto-l'),days,E('span','giorni','setup-auto-l'));
   li.append(E('span',String(i+1),'setup-num'),name,prob,
    tool('↑','Sposta a sinistra',()=>{setup.cols.splice(i-1,0,setup.cols.splice(i,1)[0]);setupRows()},i===0),
    tool('↓','Sposta a destra',()=>{setup.cols.splice(i+1,0,setup.cols.splice(i,1)[0]);setupRows()},i===setup.cols.length-1),
-   tool('✕',n?'Contiene '+n+' opportunità: spostale prima di togliere la colonna':'Togli la colonna',()=>{setup.cols.splice(i,1);setupRows()},n>0||setup.cols.length<2));
+   tool('✕',n?'Contiene '+n+' opportunità: spostale prima di togliere la colonna':'Togli la colonna',()=>{setup.cols.splice(i,1);setupRows()},n>0||setup.cols.length<2),auto);
   ol.append(li)})}
 function setupPick(id){const f=$('setup-form');setup.processId=id;setupError('');
  const p=state.processes.find(x=>x.id===id);f.elements.name.value=p?p.title||'':'';
- setup.cols=p?state.stages.filter(s=>s.process_id===id).map(s=>({id:s.id,title:s.title||'',probability:s.probability==null?'':String(s.probability)})):window.RadixPipelineSetup.TEMPLATE.map(t=>({title:window.RadixI18n&&window.RadixI18n.en&&window.RadixI18n.t?window.RadixI18n.t(t)||t:t,probability:''}));
+ setup.cols=p?state.stages.filter(s=>s.process_id===id).map(s=>({id:s.id,title:s.title||'',probability:s.probability==null?'':String(s.probability),task:{title:s.task_title||'',days:s.task_due_days==null?'':String(s.task_due_days)}})):window.RadixPipelineSetup.TEMPLATE.map(t=>{const tr=x=>window.RadixI18n&&window.RadixI18n.en&&window.RadixI18n.t?window.RadixI18n.t(x)||x:x,a=window.RadixPipelineSetup.AUTO[t];return {title:tr(t),probability:'',task:a?{title:tr(a[0]),days:String(a[1])}:{title:'',days:''}}});
  const sel=f.elements.pipeline;sel.replaceChildren(...state.processes.map(x=>{const o=E('option',x.title||'Pipeline');o.value=x.id;return o}),...(p?[]:[Object.assign(E('option','Nuova pipeline'),{value:''})]));sel.value=id;
  const del=f.querySelector('[data-setup="delete"]'),n=state.deals.filter(d=>d.process_id===id).length;
  del.hidden=!p||state.processes.length<2;del.disabled=n>0;del.title=n?'Contiene '+n+' opportunità: spostale o chiudile prima':'';
  setupRows();if(!p)f.elements.name.focus()}
-function openSetup(){if(!canSetup()||state.busy)return;const d=$('setup');setupPick(state.processId||state.processes[0]?.id||'');if(d.showModal)d.showModal();else d.setAttribute('open','')}
+function openSetup(){if(!canSetup()||state.busy)return;const d=$('setup');
+ // Who the automatic activities go to: the person setting up the pipeline (read once).
+ if(setup.me==null){setup.me=0;fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{setup.me=Number.isInteger(j?.user?.id)?j.user.id:0}).catch(()=>{})}
+setupPick(state.processId||state.processes[0]?.id||'');if(d.showModal)d.showModal();else d.setAttribute('open','')}
 const closeSetup=()=>{const d=$('setup');if(d.close)d.close();else d.removeAttribute('open')};
 async function saveSetup(){if(setup.saving)return;const S=window.RadixPipelineSetup,f=$('setup-form');
  const name=S.pipelineName(f.elements.name.value,state.processes,setup.processId||null);if(name.error){setupError(name.error);return}
- const current=state.stages.filter(s=>s.process_id===setup.processId),p=S.plan(current,setup.cols,state.deals);if(p.error){setupError(p.error);return}
+ const current=state.stages.filter(s=>s.process_id===setup.processId),p=S.plan(current,setup.cols,state.deals,{auto:true,me:setup.me||null});if(p.error){setupError(p.error);return}
  setup.saving=true;setupError('');const btn=f.querySelector('[data-setup="save"]');btn.disabled=true;btn.textContent='Salvataggio…';
  const ver=new Map(current.map(s=>[s.id,s.version]));let processId=setup.processId,done=0;
  try{const proc=state.processes.find(x=>x.id===processId);

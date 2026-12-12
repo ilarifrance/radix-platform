@@ -13,14 +13,16 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('what each plan includes, and its monthly limits', () => {
   assert.deepEqual(Plan.PLANS, ['prova', 'completo', 'avanzato', 'extreme']);
-  for (const [p, lead, copilot] of [['prova', true, true], ['completo', false, false], ['avanzato', false, true], ['extreme', true, true]]) {
+  for (const [p, lead, copilot] of [['prova', false, true], ['completo', false, false], ['avanzato', false, true], ['extreme', true, true]]) {
     assert.equal(Plan.has(p, 'lead'), lead, p + ' lead'); assert.equal(Plan.has(p, 'copilot'), copilot, p + ' copilot');
   }
-  assert.equal(Plan.has('altro', 'lead'), true, 'an unknown value counts as the default, prova');
-  assert.deepEqual(Plan.limits('completo'), { ai: 0, lead: 0, send: 1000 });
-  assert.deepEqual(Plan.limits('avanzato'), { ai: 140, lead: 0, send: 1000 });
+  assert.equal(Plan.has('altro', 'copilot'), true, 'an unknown value counts as the default, prova');
+  // Francesco, 12/12: the trial is on the middle plan; Lead Intelligence and the email campaigns only with Extreme.
+  for (const p of Plan.PLANS) assert.equal(Plan.has(p, 'campaigns'), p === 'extreme', p + ' campaigns');
+  assert.deepEqual(Plan.limits('completo'), { ai: 0, lead: 0, send: 0 });
+  assert.deepEqual(Plan.limits('avanzato'), { ai: 140, lead: 0, send: 0 });
   assert.deepEqual(Plan.limits('extreme'), { ai: 350, lead: 300, send: 1500 });
-  assert.deepEqual(Plan.limits('prova'), { ai: 100, lead: 50, send: 300 });
+  assert.deepEqual(Plan.limits('prova'), { ai: 100, lead: 0, send: 0 });
   for (const e of ['lead_lists', 'lead_contact_jobs', 'lead_growth_projects', 'lead_public_lookup', 'lead_provider_status', 'lead_import_token', 'email_finder'])
     assert.ok(Plan.LEAD_ENTITIES.includes(e), e);
   for (const e of ['companies', 'contacts', 'opportunities', 'tasks', 'leads', 'send_queue', 'workspace_settings']) assert.ok(!Plan.LEAD_ENTITIES.includes(e), e + ' is CRM');
@@ -41,7 +43,7 @@ test('gate: only on the product, only Lead Intelligence, «extreme» before migr
   assert.deepEqual(await Plan.gate('email_finder', ws, { sql: sqlOf('completo'), product: true }), [403, Plan.LOCKED]);
   assert.equal(await Plan.gate('lead_lists', ws, { sql: sqlOf('completo'), product: false }), null, 'RADIX: everything');
   assert.equal(await Plan.gate('companies', ws, { sql: sqlOf('completo'), product: true }), null);
-  assert.equal(await Plan.gate('lead_lists', ws, { sql: sqlOf('prova'), product: true }), null);
+  assert.deepEqual(await Plan.gate('lead_lists', ws, { sql: sqlOf('prova'), product: true }), [403, Plan.LOCKED], 'the trial is the middle plan');
   assert.equal(await Plan.gate('lead_lists', ws, { sql: sqlOf('extreme'), product: true }), null);
   const noColumn = async () => { const e = new Error('column "plan" does not exist'); e.code = '42703'; throw e; };
   assert.equal(await Plan.planOf(noColumn, ws), 'extreme');
@@ -59,9 +61,14 @@ test('db.js plan: only a workspace id and a known plan', () => {
 
 test('pages: the menu drops Lead Intelligence without it, the Copilota button goes with «completo», the settings show the limits', () => {
   const nav = read('sales/sales-nav.js');
-  assert.match(nav, /NO_LEAD = \['completo', 'avanzato'\]/);
+  assert.match(nav, /NO_LEAD = \['prova', 'completo', 'avanzato'\]/);
   assert.match(nav, /function markLead\(root\)/);
-  assert.match(nav, /b\.textContent = 'Non abilitato'/);
+  assert.match(nav, /b\.textContent = 'Extreme'/);
+  assert.match(nav, /a\.sx-link\[href\$="#campagne"\]/, 'Campagne is marked too');
+  assert.match(nav, /PRODUCT_HIDDEN = \[[^\]]*'\/sales-linkedin\.html', '\/sales-growth-projects\.html'\]/, 'LinkedIn and Progetti commerciali are hidden on the product');
+  assert.match(read('sales/crm-plan-lock.js'), /p !== 'extreme'/);
+  assert.match(read('sales/crm-campagne.js'), /lock\.card\('campaigns'\)/);
+  assert.match(read('lead-intelligence.html'), /sales\/crm-plan-lock\.js/);
   assert.match(nav, /setAttribute\('data-plan', plan\)/);
   assert.match(read('sales/crm-copilot.css'), /html\[data-product\]\[data-plan="completo"\] \.cc-fab,html\[data-product\]\[data-ai="off"\] \.cc-fab\{opacity:\.6\}/);
   assert.match(read('sales/sales.js'), /localStorage\.setItem\('rx-ws-plan',plan\)/);
@@ -71,7 +78,7 @@ test('pages: the menu drops Lead Intelligence without it, the Copilota button go
   const en = require('../lib/radix-i18n-en.js');
   const dict = en.DICT || en.default || en;
   const text = JSON.stringify(dict);
-  for (const k of ['Piano: Avanzato', 'Piano: Extreme', 'Richieste al Copilota: {0} su {1}', Plan.LOCKED, Plan.COPILOT_LOCKED, Plan.OVER.ai, Plan.OVER.lead, Plan.OVER.send])
+  for (const k of ['Piano: Avanzato', 'Piano: Extreme', 'Richieste al Copilota: {0} su {1}', Plan.LOCKED, Plan.COPILOT_LOCKED, Plan.CAMPAIGNS_LOCKED, 'Lead Intelligence è nel piano Extreme', 'Le campagne email sono nel piano Extreme', 'Solo con Extreme', 'Vedi i piani', Plan.OVER.ai, Plan.OVER.lead, Plan.OVER.send])
     assert.ok(text.includes(JSON.stringify(k).slice(1, -1)) || read('lib/radix-i18n-en.js').includes(k), 'EN: ' + k);
 });
 
@@ -102,9 +109,9 @@ test('on a real (in-memory) Postgres: plans close Lead Intelligence on the produ
     const lists = host => call(h, { host, query: { entity: 'lead_lists', workspace: ws } });
     const settings = await call(h, { host: 'sales-orbis.test', query: { entity: 'workspace_settings', workspace: ws } });
     assert.equal(settings.body.settings.plan, 'prova', 'a new workspace starts on the trial');
-    assert.deepEqual(settings.body.settings.limits, { ai: 100, lead: 50, send: 300 });
+    assert.deepEqual(settings.body.settings.limits, { ai: 100, lead: 0, send: 0 });
     assert.deepEqual(settings.body.settings.usage, { ai: 0, lead: 0, send: 0 });
-    assert.equal((await lists('sales-orbis.test')).status, 200);
+    assert.equal((await lists('sales-orbis.test')).status, 403, 'the trial has no Lead Intelligence');
     await db.exec(DB.plan({ workspace: ws, plan: 'avanzato' }));
     const locked = await lists('sales-orbis.test');
     assert.equal(locked.status, 403); assert.equal(locked.body.error, Plan.LOCKED);
@@ -124,11 +131,14 @@ test('on a real (in-memory) Postgres: plans close Lead Intelligence on the produ
     await assert.rejects(m.take('ai', 1), e => e.status === 429 && e.message === Plan.OVER.ai);
     await m.give('ai', 1); await m.take('ai', 1);
     await assert.rejects(m.take('lead', 1), e => e.status === 403 && e.message === Plan.LOCKED, 'no paid searches in «avanzato»');
-    await m.take('send', 900);
-    await assert.rejects(m.take('send', 101), e => e.status === 429, 'over the limit: nothing taken');
-    await m.take('send', 100);
+    await assert.rejects(m.take('send', 1), e => e.status === 403 && e.message === Plan.CAMPAIGNS_LOCKED, 'no email campaigns in «avanzato»');
+    await db.exec(DB.plan({ workspace: ws, plan: 'extreme' }));
+    const x = await Plan.meter(sql, { workspace: ws, user: uid, product: true });
+    await x.take('send', 1400);
+    await assert.rejects(x.take('send', 101), e => e.status === 429, 'over the limit: nothing taken');
+    await x.take('send', 100);
     const after = await call(h, { host: 'sales-orbis.test', query: { entity: 'workspace_settings', workspace: ws } });
-    assert.deepEqual(after.body.settings.usage, { ai: 140, lead: 0, send: 1000 });
+    assert.deepEqual(after.body.settings.usage, { ai: 140, lead: 0, send: 1500 });
     await db.exec(DB.plan({ workspace: ws, plan: 'completo' }));
     const c = await Plan.meter(sql, { workspace: ws, user: uid, product: true });
     await assert.rejects(c.take('ai', 1), e => e.status === 403 && e.message === Plan.COPILOT_LOCKED);
@@ -160,7 +170,7 @@ test('trialOf: null before migration 027, the state after it', async () => {
 });
 
 test('a trial workspace has a monthly ceiling for all its users together; paid plans do not', async () => {
-  assert.deepEqual(Plan.WORKSPACE_LIMITS, { prova: { ai: 300, lead: 100, send: 600 } });
+  assert.deepEqual(Plan.WORKSPACE_LIMITS, { prova: { ai: 300 } });
   const ws = '11111111-1111-4111-8111-111111111111';
   const fake = (plan, total) => { const calls = []; const sql = async (text, params) => { calls.push(text);
     if (/SELECT plan FROM/.test(text)) return [{ plan }];

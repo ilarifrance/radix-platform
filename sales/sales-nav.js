@@ -58,10 +58,10 @@
     else if (/[?&]completo=1/.test(location.search)) localStorage.removeItem(SOLO_KEY);
     solo = localStorage.getItem(SOLO_KEY) === '1' || product;
   } catch (e) { /* storage blocked: /crm alone stays reduced */ }
-  // Sales Orbis plans (api/_sales_plan.js): Lead Intelligence only with «extreme» or «prova», the Copilota not with
-  // «completo» (the server refuses both too). The plan is the one of the workspace last opened in the CRM (sales/sales.js
-  // keeps it in this browser); html[data-plan] lets the CSS hide the Copilota button.
-  var LEAD = '/lead-intelligence.html', NO_LEAD = ['completo', 'avanzato'], plan = '', baseOnly = false;
+  // Sales Orbis plans (api/_sales_plan.js): Lead Intelligence and Campagne only with «extreme» (Francesco, 12/12: the
+  // trial is on the middle plan), the Copilota not with «completo» (the server refuses them too). The plan is the one
+  // of the workspace last opened in the CRM (sales/sales.js keeps it in this browser); html[data-plan] is for the CSS.
+  var LEAD = '/lead-intelligence.html', NO_LEAD = ['prova', 'completo', 'avanzato'], plan = '', baseOnly = false;
   function setPlan(p) {
     plan = product && typeof p === 'string' ? p : '';
     baseOnly = NO_LEAD.indexOf(plan) >= 0;
@@ -73,12 +73,13 @@
     setPlan(e.detail);
     markLead(document);
   });
-  // Without Lead Intelligence in the plan the link stays, marked «Non attivo» (Francesco, 1/12): people see what exists.
+  // Without them in the plan the two links stay, marked «Extreme» (Francesco, 1/12 and 12/12): people see what exists,
+  // and the page they open says it is part of the Extreme plan (sales/crm-plan-lock.js).
   function markLead(root) {
-    [].slice.call(root.querySelectorAll('a.sx-link[href="' + LEAD + '"]')).forEach(function (a) {
+    [].slice.call(root.querySelectorAll('a.sx-link[href="' + LEAD + '"],a.sx-link[href$="#campagne"]')).forEach(function (a) {
       var b = a.querySelector('.sx-badge');
       a.classList.toggle('sx-off', baseOnly);
-      if (baseOnly && !b) { b = document.createElement('span'); b.className = 'sx-badge'; b.textContent = 'Non abilitato'; a.append(b); }
+      if (baseOnly && !b) { b = document.createElement('span'); b.className = 'sx-badge'; b.textContent = 'Extreme'; b.title = 'Incluso nel piano Extreme'; a.append(b); }
       if (!baseOnly && b) b.remove();
     });
   }
@@ -87,7 +88,8 @@
   // «Assistenza» at the end of the Sales group. RADIX keeps its menu as it is.
   // Also no «Report» (it is a tab of Analisi, crm-analisi-tabs.js) and no «Dati CRM» group (its pages are linked from
   // Impostazioni › Dati del CRM, shell/settings.js).
-  var PRODUCT_HIDDEN = [CRM + '#today', CRM + '#report'], PRODUCT_LAST = [CRM + '#tickets'];
+  // Also no LinkedIn and no «Progetti commerciali» for now (Francesco, 12/12).
+  var PRODUCT_HIDDEN = [CRM + '#today', CRM + '#report', '/sales-linkedin.html', '/sales-growth-projects.html'], PRODUCT_LAST = [CRM + '#tickets'];
   // /crm and /radix-sales.html are the same CRM page (and / on the product).
   function page(p) { return (p === '/crm' || p === '/radix-sales.html' || (product && p === '/')) ? CRM : p; }
   var path = page(location.pathname);
@@ -113,7 +115,14 @@
   function isCurrent(href) {
     var u = new URL(href, location.href);
     if (page(u.pathname) !== path) return false;
-    if (!onCrm) return true;
+    // Pages with more than one menu entry (Preventivi, Fatture, Prodotti e listini): only the entry of the open tab,
+    // so the three are never marked together while the page loads. No hash yet = the first entry.
+    if (!onCrm) {
+      if (!u.hash) return true;
+      var tab = (location.hash || '').split('/')[0];
+      if (!tab) tab = '#quotes'; else if (tab !== '#quotes' && tab !== '#invoices') tab = '#products';
+      return u.hash === tab;
+    }
     // Report opens as a tab of Analisi: Analisi stays the current entry.
     var here = location.hash || '#dashboard';
     return u.hash === (here === '#report' && product ? '#analytics' : here);

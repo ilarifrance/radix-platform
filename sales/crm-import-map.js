@@ -32,7 +32,8 @@ const sample = (parsed, h) => { for (const r of parsed.rows) { const v = String(
 async function ask(kind, parsed, fileName) {
   if (!ok() || !CSV() || !CSV().autoColumns) return undefined;                       // old browser: the import goes on as before
   const withCompany = kind === 'contacts', defs = C() ? await C().load() : [];
-  const own = CSV().fieldsFor(kind), comp = withCompany ? CSV().fieldsFor('companies').filter(k => k !== 'name') : [];
+  const noDiv = window.RadixCrmProduct?.here?.() ? k => k !== 'division' : () => true;
+  const own = CSV().fieldsFor(kind).filter(noDiv), comp = withCompany ? CSV().fieldsFor('companies').filter(k => k !== 'name').filter(noDiv) : [];
   const custom = e => (C() ? C().of(defs, e) : []);
   // The pairing read from the headers.
   const choice = new Map(parsed.headers.filter(Boolean).map(h => [h, '']));
