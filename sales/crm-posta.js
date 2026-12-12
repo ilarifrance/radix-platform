@@ -51,7 +51,7 @@ async function folder(append){if(!S.mailbox)return;const gen=S.gen;if(!append){S
  status(S.search?'Ricerca in corso…':'Lettura della casella…');$('pm-more').hidden=true;
  try{const d=await get({entity:'mail',workspace:S.workspace,mailbox:S.mailbox,folder:S.folder,skip:String(S.skip),...(S.search?{search:S.search}:{})});if(gen!==S.gen)return;
   S.items=append?[...S.items,...d.rows.filter(r=>!S.items.some(x=>x.id===r.id))]:d.rows;S.more=!S.search&&d.rows.length===25&&S.skip<975;
-  status(S.items.length?(S.search?S.items.length+' risultati per «'+S.search+'».':'Ultime '+S.items.length+' mail · '+(S.folder==='sent'?'Inviata':'In arrivo')+(own()?' · '+own():'')+'.'):'Nessuna mail qui.');drawList()}
+  status(S.items.length?(S.search?S.items.length+' risultati per «'+S.search+'».':'Ultime '+S.items.length+' mail · '+(S.folder==='sent'?'Inviata':'Posta in arrivo')+(own()?' · '+own():'')+'.'):'Nessuna mail qui.');drawList()}
  catch(e){if(gen!==S.gen)return;S.items=[];drawList();status(e.message,true);if(e.code==='needs_reconnect')reconnectHint()}}
 function reconnectHint(){const host=$('pm-read');host.replaceChildren(E('h2','Serve un nuovo collegamento della casella','pm-force'),
  E('p','La casella è stata collegata prima che RADIX chiedesse il permesso di leggere la posta. Vai in Impostazioni › Caselle email e premi di nuovo «Collega con Microsoft 365» con lo stesso account: Microsoft chiederà di consentire la lettura. L’invio continua a funzionare anche prima.'),
