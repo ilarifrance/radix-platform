@@ -28,6 +28,8 @@
     if (!box) build();
     const kind = kindOf(text, error);
     box.dataset.kind = kind; label.textContent = text;
+    // With a window open (modal dialog) everything outside it cannot be clicked: the card moves inside, so «×» works.
+    try { const host = document.querySelector('dialog:modal') || document.body; if (box.parentNode !== host) { if (box.matches(':popover-open')) box.hidePopover(); host.append(box); if (host !== document.body) host.addEventListener('close', () => { if (box.parentNode !== host) return; const on = box.classList.contains('is-on'); try { if (box.matches(':popover-open')) box.hidePopover(); } catch {} document.body.append(box); if (on) { try { if (box.hasAttribute('popover')) box.showPopover(); } catch {} } }, { once: true }); } } catch {}
     // Shown again each time, so the card stays above a window opened in the meantime.
     try { if (box.hasAttribute('popover')) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } } catch {}
     box.classList.add('is-on'); clearTimeout(timer);

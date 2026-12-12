@@ -397,9 +397,19 @@ function openEditor(entity,row=null){
   fields.append(el('small','Registra il consenso solo se la persona lo ha dato esplicitamente. Togliendo la spunta si registra la revoca.'));}
  if(entity==='contacts'&&record){const l=el('label');const box=el('input');box.type='checkbox';box.name='marketing_consent';box.checked=Boolean(row?.marketing_consent);l.append(box,el('span',' Ha dato il consenso a ricevere comunicazioni marketing'));fields.append(l);
   fields.append(el('small','Registra il consenso solo se la persona lo ha dato esplicitamente. Togliendo la spunta si registra la revoca.'));}
- if(['contacts','leads','opportunities','tasks','interactions','tickets'].includes(entity)&&!(record&&entity==='contacts'))addSelect('company_id','Azienda',references('companies',row?.company_id),row?.company_id);
- if(['leads','opportunities','tasks','interactions','tickets'].includes(entity))addSelect('contact_id','Contatto',references('contacts',row?.contact_id),row?.contact_id);
- if(['leads','opportunities','tasks','interactions'].includes(entity))fields.append(el('p','Se scegli un contatto, indica la sua azienda. Se colleghi un’opportunità, riporta esattamente la sua azienda e il suo contatto (anche i valori non assegnati). Il server rifiuta combinazioni incoerenti.','muted'));
+ let companySel=null,contactSel=null;
+ if(['contacts','leads','opportunities','tasks','interactions','tickets'].includes(entity)&&!(record&&entity==='contacts'))companySel=addSelect('company_id','Azienda',references('companies',row?.company_id),row?.company_id);
+ if(['leads','opportunities','tasks','interactions','tickets'].includes(entity))contactSel=addSelect('contact_id','Contatto',references('contacts',row?.contact_id),row?.contact_id);
+ // Company and contact go together: with a company chosen the list shows only its people; choosing a person fills in their company.
+ if(companySel&&contactSel){
+  const people=rows('contacts'),byId=new Map(people.map(r=>[String(r.id),r])),opts=sel=>{try{return Array.from(sel.options||[])}catch{return []}};
+  const narrow=()=>{const c=companySel.value,keep=contactSel.value;
+   for(const o of opts(contactSel)){const r=byId.get(o.value);const off=!!(c&&r&&String(r.company_id||'')!==c);o.hidden=off;o.disabled=off;}
+   const k=byId.get(keep);if(c&&k&&String(k.company_id||'')!==c)contactSel.value='';};
+  companySel.addEventListener('change',narrow);
+  contactSel.addEventListener('change',()=>{const r=byId.get(contactSel.value);if(r&&r.company_id&&companySel.value!==String(r.company_id)&&opts(companySel).some(o=>o.value===String(r.company_id))){companySel.value=String(r.company_id);narrow();}});
+  if(!row)narrow();else{const c=companySel.value;for(const o of opts(contactSel)){const r=byId.get(o.value);const off=!!(c&&r&&String(r.company_id||'')!==c&&o.value!==contactSel.value);o.hidden=off;o.disabled=off;}}
+ }
  // Lead (migration 012): status, source, owner, notes. «Convertito» only through «Converti» in the lead view.
  if(entity==='leads'){
   const L=window.RadixCrmLeadsCore;
@@ -410,7 +420,6 @@ function openEditor(entity,row=null){
  }
  if(entity==='interactions')fields.append(el('p','Collega almeno un’azienda, un contatto o un’opportunità. Registrare un’email non la invia.','muted'));
  if(entity==='tickets'){
-  fields.append(el('p','Se scegli un contatto, indica anche la sua azienda: il server rifiuta combinazioni incoerenti.','muted'));
   addArea('body','Descrizione della richiesta',4000);
   addSelect('status','Stato *',Object.entries(ticketStatus),row?.status||'open',true);
   addSelect('priority','Priorità *',priorities,row?.priority||'normal',true);
