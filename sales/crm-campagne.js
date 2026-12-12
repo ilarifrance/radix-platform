@@ -44,7 +44,9 @@ async function draw(){
  delete s.dataset.rxPending;
  requestAnimationFrame(()=>{busy=false})}
 let q=false;const later=()=>{if(busy||q)return;q=true;setTimeout(()=>{q=false;draw()},60)};
-new MutationObserver(()=>{if(!busy)later()}).observe(content,{childList:true});
+// When the CRM redraws its sections this one is gone: put it back at once (before the next frame), not 60 ms later,
+// so the other sections are never on screen in between.
+new MutationObserver(()=>{if(busy)return;if((location.hash||'')==='#campagne'&&!document.getElementById('campagne'))draw();else later()}).observe(content,{childList:true});
 addEventListener('hashchange',later);
 document.getElementById('workspace')?.addEventListener('change',()=>{drawnWs=null;setTimeout(later,0)});
 addEventListener('rx-ws-plan',()=>{drawnWs=null;later()});

@@ -399,3 +399,5 @@ html.crm-solo aside.crm-trial{margin:0 0 12px;padding:10px 14px;display:flex;gap
 html.crm-solo aside.crm-trial a{font-weight:600}
 /* Phone: the tabs of «Attività» go on two rows instead of being squeezed one over the other. */
 @media(max-width:600px){.tv-simple .tv-tabs{flex-wrap:wrap}.tv-simple .tv-tabs .tv-kanban{margin-left:0}}
+/* The trial with more than five days left: a quiet line, not a warning. */
+html.crm-solo aside.crm-trial.crm-trial-soft{border:0;padding:0 2px;color:var(--crm-muted);font-size:13.5px}

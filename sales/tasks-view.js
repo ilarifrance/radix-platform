@@ -18,7 +18,7 @@ const rel=d=>{const D=window.RadixCrmDates,n=Math.round((Date.parse(D.dayOf(+d)+
 const PRI={urgent:['Urgente','alta'],high:['Alta','alta'],normal:['Normale','norm'],medium:['Media','media'],low:['Bassa','bassa']};
 const STATUS={todo:'Da svolgere',doing:'In corso',done:'Completata'};
 const initials=t=>String(t||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('');
-const TABS=[['today','Oggi'],['week','Questa settimana'],['due','Scadute'],['nodate','Senza data'],['done','Completate']];
+const TABS=[['today','Oggi'],['week','Prossimi 7 giorni'],['due','Scadute'],['nodate','Senza data'],['done','Completate']];
 const state={tab:'today',kanban:false,picked:false};
 const EMPTY={today:'Niente in programma per oggi.',week:'Niente in programma nei prossimi 7 giorni.',due:'Nessuna attività scaduta: sei in regola.',nodate:'Nessuna attività senza data.',done:'Nessuna attività completata.'};
 
@@ -47,7 +47,7 @@ function kpis(d,g){const row=E('div',undefined,'tv-kpis');const all=d.tasks.leng
   card('ok','Completate',done+' / '+all,null,pct);
   const next=[...g.open].filter(t=>t.due_at&&+dd(t.due_at)>=Date.now()).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at)))[0];
   card('cal','Prossima attività',next?hm(dd(next.due_at)):'—',next?next.title+' · '+rel(dd(next.due_at)):'Nessuna in programma');
-  card('target','Questa settimana',g.week.length,'attività aperte nei prossimi 7 giorni');
+  card('target','Prossimi 7 giorni',g.week.length,'attività aperte nei prossimi 7 giorni');
   card('warn','Scadute',g.due.length,g.due.length?'da prima di oggi':'Tutto in regola',undefined,g.due.length?'warn':'');
   return row}
 

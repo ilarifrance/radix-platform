@@ -27,7 +27,7 @@ async function ask(question){
  busy=true;send.disabled=true;input.value='';panel.classList.add('cc-started');bubble('user',q);messages.push({role:'user',content:q});
  const wait=bubble('assistant','Sto leggendo il CRM…');wait.classList.add('cc-wait');
  try{
-  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({role:'crm-copilot',crmScope:{workspace:w},messages:messages.slice(-12)})});
+  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({role:'crm-copilot',crmScope:{workspace:w,zone:(()=>{try{return window.RadixCrmDates?.zone?.()||Intl.DateTimeFormat().resolvedOptions().timeZone}catch{return undefined}})()},messages:messages.slice(-12)})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(d.error||'Copilota non disponibile ('+r.status+').');
   if(typeof d.reply!=='string'||!d.reply.trim())throw Error('Risposta vuota: riprova.');

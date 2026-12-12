@@ -98,8 +98,8 @@ function render(){
  const ro=$('read-only');if(ro)ro.textContent=canWrite()?'Trascina una card su un’altra fase (o usa «Sposta in…» nei dettagli) · conferma richiesta':'Modalità lettura · modifiche dal CRM';
 }
 function metrics(){
- const scoped=visible().filter(d=>!state.processId||d.process_id===state.processId),shown=scoped.filter(isOpen),oc=outcomeCounts(scoped);
- $('count').textContent=state.term?state.found+' / '+shown.length:String(shown.length);const amounts=shown.filter(d=>Number.isSafeInteger(cents(d.amount_cents)));$('amount').textContent='€ '+moneyMinor(amounts.reduce((s,d)=>s+cents(d.amount_cents),0));$('amount-note').textContent=amounts.length+' trattative aperte';
+ const scoped=visible().filter(d=>!state.processId||d.process_id===state.processId),open=scoped.filter(isOpen),oc=outcomeCounts(scoped),tm=(state.term||'').toLocaleLowerCase('it'),shown=tm?open.filter(d=>(d.title||'').toLocaleLowerCase('it').includes(tm)||clientName(d).toLocaleLowerCase('it').includes(tm)):open;
+ $('count').textContent=tm?shown.length+' / '+open.length:String(open.length);const amounts=shown.filter(d=>Number.isSafeInteger(cents(d.amount_cents)));$('amount').textContent='€ '+moneyMinor(amounts.reduce((s,d)=>s+cents(d.amount_cents),0));$('amount-note').textContent=amounts.length+' trattative aperte';
  $('weighted').textContent='€ '+moneyMinor(weighted(shown,state.stages));
  const today=localDay();$('overdue').textContent=String(shown.filter(d=>typeof d.expected_close==='string'&&d.expected_close<today).length);
  let o=$('outcomes');if(!o){o=E('span');o.id='outcomes';$('count').parentElement.append(o)}o.textContent='Aperte · Vinte '+oc.won+' · Perse '+oc.lost;

@@ -76,7 +76,11 @@ async function reload(){
 // The trial is about to end, or has ended (api/_sales_plan.js trialState): one line above the page, with the way out.
 function trialNotice(t){
  const old=document.getElementById('crm-trial');if(old)old.remove();
- if(!t||!t.ends||!(t.expired||t.daysLeft<=5))return;
+ if(!t||!t.ends)return;
+ // Before the last five days: one quiet line with the last day, so the end of the trial is always in sight.
+ if(!t.expired&&t.daysLeft>5){const day=new Date(t.ends).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
+  const q=el('aside',undefined,'crm-trial crm-trial-soft');q.id='crm-trial';q.setAttribute('role','note');q.append(el('span','Prova gratuita: finisce il '+day+', restano '+t.daysLeft+' giorni.'),' ');
+  const l=el('a','Vedi i piani');l.href='/impostazioni.html?area=sales#piano';q.append(l);const c0=$('content');if(c0&&c0.parentNode)c0.parentNode.insertBefore(q,c0);return}
  const box=el('aside',undefined,'panel crm-trial');box.id='crm-trial';box.setAttribute('role','status');
  box.append(el('strong',t.expired?'La prova è finita: il CRM è in sola lettura.':t.daysLeft===1?'Ultimo giorno di prova.':'La prova finisce tra '+t.daysLeft+' giorni.'),' ');
  const a=el('a','Scegli un piano');a.href='/impostazioni.html?area=sales#piano';box.append(a);

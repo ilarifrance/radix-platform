@@ -173,7 +173,7 @@ function fillTotals(box,f){
  const row=(k,v,cls)=>h('div',{class:'vd-trow'+(cls?' '+cls:'')},h('span',{text:k}),h('b',{text:v}));
  box.append(row('Imponibile',V.euro(t.subtotal_cents)));
  if(t.discount_cents)box.append(row('di cui sconti',V.euro(t.discount_cents),'is-minor'));
- for(const r of t.vat_summary)box.append(row('IVA '+V.pct(r.vat_rate_bp)+' su '+V.euro(r.net_cents),V.euro(r.vat_cents),'is-minor'));
+ for(const r of t.vat_summary)box.append(row('IVA '+V.pct(r.vat_rate_bp)+' su imponibile '+V.euro(r.net_cents),V.euro(r.vat_cents),'is-minor'));
  box.append(row('Totale',V.euro(t.total_cents),'is-total'));
 }
 function linesTable(f,edit){
@@ -268,7 +268,7 @@ function printDoc(doc){
   h('table',{class:'pd-lines'},h('thead',{},h('tr',{},['Descrizione','Q.tà','Prezzo','Sconto','IVA','Importo'].map((t,i)=>h('th',{class:i?'num':null,text:t})))),
    h('tbody',{},(doc.lines||[]).map(l=>h('tr',{},h('td',{text:l.description}),h('td',{class:'num',text:V.qtyText(l.quantity)+' '+(l.unit||'')}),h('td',{class:'num',text:V.euro(l.unit_price_cents)}),h('td',{class:'num',text:l.discount_bp?V.pct(l.discount_bp):''}),h('td',{class:'num',text:V.pct(l.vat_rate_bp)}),h('td',{class:'num',text:V.euro(l.net_cents)}))))),
   h('div',{class:'pd-totals'},h('div',{},h('span',{text:'Imponibile'}),h('b',{text:V.euro(doc.subtotal_cents)})),
-   (doc.vat_summary||[]).map(r=>h('div',{},h('span',{text:'IVA '+V.pct(r.vat_rate_bp)+' su '+V.euro(r.net_cents)}),h('b',{text:V.euro(r.vat_cents)}))),
+   (doc.vat_summary||[]).map(r=>h('div',{},h('span',{text:'IVA '+V.pct(r.vat_rate_bp)+' su imponibile '+V.euro(r.net_cents)}),h('b',{text:V.euro(r.vat_cents)}))),
    h('div',{class:'pd-total'},h('span',{text:'Totale'}),h('b',{text:V.euro(doc.total_cents)}))),
   doc.notes?h('section',{class:'pd-text'},h('h3',{text:'Note'}),h('p',{text:doc.notes})):null,
   doc.terms?h('section',{class:'pd-text'},h('h3',{text:'Condizioni'}),h('p',{text:doc.terms})):null,

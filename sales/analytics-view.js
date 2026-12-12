@@ -223,7 +223,7 @@ function build(d,redraw){const C=A(),range=currentRange(),a=C.analyze(d,range,Da
   /* Previsioni */
   const sf=section('Previsioni','Da oggi in avanti, su tutte le trattative aperte e sullo storico: non cambiano con il periodo.','an-sec-fc');
   const fp=panel('Previsione','an-forecast','Tutte le trattative aperte pesate per probabilità (dell’opportunità o, se assente, della fase)');const fl=(x,y)=>line(fp,x,y);
-  fl('Previsione ponderata',fc.open.withProbability?eur(fc.open.weighted):DASH);fl('Pipeline aperta',fc.open.count?eur(fc.open.total)+' · '+fc.open.count+' opp.':DASH);
+  fl('Previsione ponderata',fc.open.withProbability?eur(fc.open.weighted):DASH);fl('Pipeline aperta',fc.open.count?eur(fc.open.total)+' · '+fc.open.count+(fc.open.count===1?' aperta':' aperte'):DASH);
   fl('Aperte senza probabilità',fc.open.withoutProbability+(fc.open.count?' / '+fc.open.count:''));if(fc.open.withoutProbability)fp.append(E('p','Escluse dalla previsione: imposta la probabilità sull’opportunità o sulla fase.','an-note'));
   fl('Vinte (tutto lo storico)',fc.won.count+' · '+eur(fc.won.total));fl('Perse (tutto lo storico)',fc.lost.count+' · '+eur(fc.lost.total));
   if(fc.closed)fl('Tasso di vittoria (tutto lo storico)',pct(fc.won.count,fc.closed)+'% ('+fc.won.count+' su '+fc.closed+' chiuse)');else fp.append(E('p','Nessuna trattativa chiusa (vinta o persa): tasso di vittoria non calcolabile.','an-note'));
