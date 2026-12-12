@@ -24,7 +24,7 @@
   function hide() { clearTimeout(timer); if (!box) return; box.classList.remove('is-on'); try { if (box.matches(':popover-open')) box.hidePopover(); } catch {} }
   function show(text, error) {
     text = String(text || '').trim();
-    if (!text || (!error && QUIET.has(text)) || document.documentElement.classList.contains('crm-booting')) { if (!error && box && box.dataset.kind !== 'error') hide(); return; }
+    if (!text || (!error && QUIET.has(text)) || document.documentElement.classList.contains('crm-booting') || document.querySelector('.solo-gate')) { if (box && (document.querySelector('.solo-gate') || (!error && box.dataset.kind !== 'error'))) hide(); return; }
     if (!box) build();
     const kind = kindOf(text, error);
     box.dataset.kind = kind; label.textContent = text;
