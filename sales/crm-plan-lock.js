@@ -20,14 +20,33 @@
       E('p', plan() === 'prova' ? 'La prova gratuita comprende il CRM completo e il Copilota. Per usare anche questa parte passa al piano Extreme.' : 'Il piano di questo workspace non la comprende. Per usarla passa al piano Extreme.', 'plan-lock-how'), go);
     return box;
   }
-  window.RadixCrmPlanLock = { locked: locked, card: card };
+  // unknown(): Sales Orbis and the plan not read yet (first visit in this browser): the page waits instead of showing
+  // for a moment tools the plan may not have.
+  function unknown() { return product && !plan(); }
+  window.RadixCrmPlanLock = { locked: locked, card: card, unknown: unknown };
   if (!/\/lead-intelligence\.html$/.test(location.pathname)) return;
+  var T0 = Date.now();
   function apply() {
     var main = document.getElementById('main'); if (!main) return;
+    var wait = unknown() && Date.now() - T0 < 4000; document.documentElement.classList.toggle('plan-wait', wait);
+    if (wait) { setTimeout(apply, 4100 - (Date.now() - T0)); }
     var on = locked(), cur = main.querySelector(':scope>.plan-lock');
     document.documentElement.classList.toggle('plan-locked', on);
     if (on && !cur) { var top = main.querySelector(':scope>.top'); if (top) top.after(card('lead')); else main.prepend(card('lead')); } if (!on && cur) cur.remove();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+  // This page does not read the workspace settings: when the plan is not known yet, ask for it here.
+  if (unknown() && typeof fetch === 'function') (function () {
+    var get = function (q) { return fetch('/api/sales?' + new URLSearchParams(q), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }); };
+    var memo = ''; try { memo = localStorage.getItem('radix.workspace') || ''; } catch (e) {}
+    get({ entity: 'workspaces', offset: '0' }).then(function (d) {
+      var rows = (d && d.rows) || [], w = rows.filter(function (x) { return x.id === memo; })[0] || rows[0];
+      return w ? get({ entity: 'workspace_settings', workspace: w.id, offset: '0' }) : null;
+    }).then(function (d) {
+      var p = d && d.settings && d.settings.plan; if (!p) return;
+      try { localStorage.setItem('rx-ws-plan', p); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('rx-ws-plan', { detail: p }));
+    }).catch(function () {});
+  })();
   window.addEventListener('rx-ws-plan', apply);
 })();

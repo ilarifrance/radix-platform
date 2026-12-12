@@ -12,7 +12,7 @@
   const MORE = [
     { id: 'mailbox', label: 'Collega la tua casella email', hint: 'Per leggere e inviare la posta dal CRM.', href: '/impostazioni.html?area=sales#caselle' },
     { id: 'import', label: 'Importa aziende e contatti da un file', hint: 'Da Contatti o Aziende, con «Azioni» › «Importa».', href: '#contacts' },
-    { id: 'team', label: 'Invita i colleghi', hint: 'Ogni persona entra con il suo account.', href: '/impostazioni.html?area=sales' },
+    { id: 'team', label: 'Invita i colleghi', hint: 'Ogni persona entra con il suo account.', href: '/impostazioni.html?area=sales#membri' },
     { id: 'pipeline', label: 'Personalizza le colonne della pipeline', hint: 'Nomi, ordine e probabilità di ogni fase.', href: '/sales-pipeline-premium.html' }
   ];
   // d: the workspace rows by entity; O: RadixCrmOnboarding; opts as in O.steps().

@@ -7,7 +7,7 @@
 const content=document.getElementById('content');if(!content)return;
 const app=()=>window.RadixSalesApp,ws=()=>app()?.state?.workspace||null;
 const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n};
-let busy=false,drawnWs=null;
+let busy=false,drawnWs=null;const T0=Date.now();
 function ensure(){
  if((location.hash||'')!=='#campagne'){document.getElementById('campagne')?.remove();return null}
  let s=document.getElementById('campagne');
@@ -27,6 +27,9 @@ async function draw(){
  const lock=window.RadixCrmPlanLock;
  if(lock?.locked()){if(!s.querySelector(':scope>.plan-lock')){busy=true;[...s.children].forEach(n=>{if(!n.classList.contains('row'))n.remove()});s.append(lock.card('campaigns'));drawnWs=null;requestAnimationFrame(()=>{busy=false})}delete s.dataset.rxPending;return}
  if(s.querySelector(':scope>.plan-lock')){s.querySelector(':scope>.plan-lock').remove();drawnWs=null}
+ // First visit in this browser: the plan arrives with the workspace settings (sales.js, event rx-ws-plan). Until then
+ // the section stays pending, at most 4 seconds, so the tools are not shown for a moment before the «Extreme» card.
+ if(lock?.unknown?.()&&Date.now()-T0<4000){setTimeout(later,4100-(Date.now()-T0));return}
  if(!ws()||!window.RadixCrmTools?.segmentPanel||!window.RadixCrmCampaigns)return;
  if(drawnWs===ws()&&s.querySelector(':scope>.crm-segment')){delete s.dataset.rxPending;return}
  const w=ws(),has=await mailboxes();s=ensure();if(!s||ws()!==w)return;

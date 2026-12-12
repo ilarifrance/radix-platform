@@ -107,5 +107,17 @@
       else if (++tries > 60) clearInterval(timer);
     }, 250);
   }
+  // «/crm?open=contacts:<id>#contacts» (search and suggested actions of the Home): opens that record's «Scheda» once
+  // the CRM has its rows, instead of leaving the person on the list to look for it again.
+  var rec = /[?&]open=(companies|contacts|opportunities):([0-9a-f-]{8,40})/i.exec(location.search || '');
+  if (rec) {
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    var n2 = 0, t2 = setInterval(function () {
+      var a = app(), ok = a && a.state && a.state.workspace && !a.state.busy;
+      var row = ok ? (a.rows(rec[1]) || []).filter(function (r) { return String(r.id) === rec[2]; })[0] : null;
+      if (row || (ok && ++n2 > 12)) { clearInterval(t2); open({ entity: rec[1], row: row || { id: rec[2] } }); }
+      else if (++n2 > 80) clearInterval(t2);
+    }, 250);
+  }
   document.documentElement.classList.add('tb-on');
 })();

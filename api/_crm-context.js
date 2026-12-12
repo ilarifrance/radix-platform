@@ -4,7 +4,9 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LIMIT=9000;
 const clip=(v,n)=>{const s=String(v??'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};
-const eur=c=>'€ '+Math.round(Number(c||0)/100).toLocaleString('it-IT');
+// Amounts in the currency of the workspace (Impostazioni › Valuta), not always euro: the model repeated «€» to a sterling workspace.
+const SIGN={EUR:'€ ',GBP:'£ ',USD:'$ '};
+const money=cur=>c=>(SIGN[cur]||cur+' ')+Math.round(Number(c||0)/100).toLocaleString('it-IT');
 // «I member vedono solo i propri record»: every list below appends the same predicate as the CRM reads (api/_sales_visibility.js).
 const vis=require('./_sales_visibility');
 const day=v=>v?String(v instanceof Date?v.toISOString():v).slice(0,10):'—';
@@ -14,6 +16,8 @@ async function snapshot(sql,uid,workspace){
  const member=await sql('SELECT m.role,w.name,'+vis.restricted('$1','$2')+' AS own_only FROM sales_memberships m JOIN sales_workspaces w ON w.id=m.workspace_id WHERE m.workspace_id=$1 AND m.user_id=$2',[workspace,uid]);
  if(!member[0])return null;
  const q=(text)=>sql(text,[workspace,uid]);
+ let cur='EUR';try{const r=await q('SELECT currency FROM sales_workspaces WHERE id=$1 AND $2::integer IS NOT NULL');if(r&&r[0]&&/^[A-Z]{3}$/.test(String(r[0].currency||'')))cur=r[0].currency}catch{}
+ const eur=money(cur);
  const [opps,tasks,contacts,inter,closed,members,tickets,totals,pipes]=await Promise.all([
   q(`SELECT o.title,o.amount_cents,o.probability,o.expected_close::text AS expected_close,s.title AS stage,s.probability AS stage_probability,c.name AS company,k.name AS contact,u.name AS owner
      FROM sales_opportunities o LEFT JOIN sales_stages s ON s.workspace_id=o.workspace_id AND s.id=o.stage_id LEFT JOIN sales_companies c ON c.workspace_id=o.workspace_id AND c.id=o.company_id
@@ -37,6 +41,7 @@ async function snapshot(sql,uid,workspace){
  const L=[];
  L.push('Workspace: '+clip(member[0].name,120)+' · data di riferimento '+new Date().toISOString().slice(0,10)+' (UTC).');
  if(member[0].own_only===true)L.push('Visibilità: il workspace mostra a questo utente solo i propri record (trattative, attività, ticket, contatti e aziende collegati); i totali valgono solo per questi.');
+ L.push('Valuta del workspace: '+cur+'. Tutti gli importi sotto sono in '+cur+': riportali sempre con questa valuta. Si cambia da Impostazioni › Valuta.');
  L.push('Team: '+members.map(m=>clip(m.name,60)+' ('+m.role+')').join(', '));
  if(totals[0])L.push('Totali nel CRM: '+totals[0].contacts+' contatti, '+totals[0].companies+' aziende (gli elenchi sotto possono essere parziali: per i conteggi usa questi totali).');
  L.push(pipes.length?'Pipeline di vendita: '+pipes.map(p=>clip(p.title,60)+' ('+clip(p.stages||'senza fasi',300)+')').join('; ')+'.':'Pipeline di vendita: nessuna ancora creata.');

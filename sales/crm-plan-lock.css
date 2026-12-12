@@ -7,3 +7,5 @@
 .plan-lock-go{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:8px 18px;border-radius:9px;background:var(--crm-accent,#5b2be0);color:var(--crm-on-accent,#fff);font-weight:600;font-size:14.5px;text-decoration:none}
 .plan-lock-go:hover,.plan-lock-go:focus-visible{filter:brightness(1.08);outline:2px solid var(--crm-accent,#5b2be0);outline-offset:2px}
 html.plan-locked #main>:not(.plan-lock):not(.so-topbar):not(.top){display:none!important}
+/* Plan not known yet (first visit in this browser): nothing of the page until it is, at most 4 seconds. */
+html.plan-wait #main>:not(.plan-lock):not(.so-topbar):not(.top){visibility:hidden!important}

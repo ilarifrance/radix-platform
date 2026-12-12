@@ -8,9 +8,11 @@ const list=v=>Array.isArray(v)?v:[];
 // Lead Intelligence newsletter (sales/lead-newsletter.js) as «Newsletter: <oggetto>».
 const CAMPAIGN=/^(?:Email|Newsletter): /;
 // opts.lead === false (Sales Orbis plans without Lead Intelligence): the lead step points to the CRM's own Lead list.
+// opts.campaigns === false (Sales Orbis plans without Campagne, the trial included): the last step is the first activity,
+// so the list can be completed with what the plan offers.
 // opts.product (Sales Orbis): opportunities open in Pipeline, campaigns in «Campagne».
 function steps(d,opts){
- const x=d||{},li=!(opts&&opts.lead===false),product=!!(opts&&opts.product);
+ const x=d||{},li=!(opts&&opts.lead===false),camp=!(opts&&opts.campaigns===false),product=!!(opts&&opts.product);
  const processes=list(x.processes),stages=list(x.stages);
  const pipeline=processes.some(p=>p.kind==='opportunity'&&stages.some(s=>s.process_id===p.id));
  return [
@@ -20,6 +22,7 @@ function steps(d,opts){
   {id:'opportunity',label:'Apri la prima opportunità',hint:'Una trattativa con importo e fase.',done:list(x.opportunities).length>0,href:product?'/sales-pipeline-premium.html':'#opportunities'},
   li?{id:'lead',label:'Porta il primo lead nel CRM',hint:'Da Lead Intelligence, con «Porta nel CRM».',done:list(x.leads).length>0,href:'/lead-intelligence.html'}
     :{id:'lead',label:'Aggiungi il primo lead',hint:'Una persona o un’azienda interessata, da Dati CRM › Lead.',done:list(x.leads).length>0,href:'#leads'},
+  !camp?{id:'task',label:'Pianifica la prima attività',hint:'Una telefonata o un promemoria con la sua scadenza.',done:list(x.tasks).length>0,href:'#tasks'}:
   {id:'campaign',label:'Invia la prima campagna email',hint:product?'Da Campagne, nel menu: scegli i contatti e scrivi l’email.':'Da Contatti › Sequenze e campagne email, o dalla Newsletter.',done:list(x.interactions).some(i=>i&&i.kind==='email'&&CAMPAIGN.test(String(i.title||''))),href:product?'#campagne':'#contacts'}
  ];
 }

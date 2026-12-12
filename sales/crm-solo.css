@@ -27,3 +27,5 @@
 
 /* Sales Orbis: the product's mark and the name set like the logo. */
 html[data-product] .solo-brand{display:flex;align-items:center;gap:10px;min-height:44px;padding-left:54px;background:url(/sales/icons/sales-orbis.svg) 0 50%/44px 44px no-repeat;font-size:24px;font-weight:800;letter-spacing:-.01em;color:#14112b;margin-bottom:10px}
+/* A section drawn by its own script is on its way (sales/sales-views.js): not every section at once meanwhile. */
+html.rx-wait-view #content>section{display:none}
