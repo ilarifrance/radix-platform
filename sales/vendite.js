@@ -173,7 +173,7 @@ function fillTotals(box,f){
  const row=(k,v,cls)=>h('div',{class:'vd-trow'+(cls?' '+cls:'')},h('span',{text:k}),h('b',{text:v}));
  box.append(row('Imponibile',V.euro(t.subtotal_cents)));
  if(t.discount_cents)box.append(row('di cui sconti',V.euro(t.discount_cents),'is-minor'));
- for(const r of t.vat_summary)box.append(row('IVA '+V.pct(r.vat_rate_bp)+' su '+V.euro(r.net_cents),V.euro(r.vat_cents),'is-minor'));
+ for(const r of t.vat_summary)box.append(row('IVA '+V.pct(r.vat_rate_bp)+' su imponibile '+V.euro(r.net_cents),V.euro(r.vat_cents),'is-minor'));
  box.append(row('Totale',V.euro(t.total_cents),'is-total'));
 }
 function linesTable(f,edit){
@@ -225,6 +225,7 @@ function actions(doc,f){
 }
 async function save(){
  const p=V.documentPayload(S.current,S.form);
+ try{const v=S.form&&S.form.lines&&S.form.lines[0]&&String(S.form.lines[0].vat||'').trim();if(v&&/^\d{1,2}([.,]\d{1,2})?$/.test(v)){localStorage.setItem('rx-quote-vat',v);V.setDefaults({vat:v})}}catch{}
  if(p.error){say(p.error,'err');return}
  if(p.nothing){say('Nessuna modifica da salvare.');return}
  await run('Salvataggio',async()=>{
@@ -267,7 +268,7 @@ function printDoc(doc){
   h('table',{class:'pd-lines'},h('thead',{},h('tr',{},['Descrizione','Q.tà','Prezzo','Sconto','IVA','Importo'].map((t,i)=>h('th',{class:i?'num':null,text:t})))),
    h('tbody',{},(doc.lines||[]).map(l=>h('tr',{},h('td',{text:l.description}),h('td',{class:'num',text:V.qtyText(l.quantity)+' '+(l.unit||'')}),h('td',{class:'num',text:V.euro(l.unit_price_cents)}),h('td',{class:'num',text:l.discount_bp?V.pct(l.discount_bp):''}),h('td',{class:'num',text:V.pct(l.vat_rate_bp)}),h('td',{class:'num',text:V.euro(l.net_cents)}))))),
   h('div',{class:'pd-totals'},h('div',{},h('span',{text:'Imponibile'}),h('b',{text:V.euro(doc.subtotal_cents)})),
-   (doc.vat_summary||[]).map(r=>h('div',{},h('span',{text:'IVA '+V.pct(r.vat_rate_bp)+' su '+V.euro(r.net_cents)}),h('b',{text:V.euro(r.vat_cents)}))),
+   (doc.vat_summary||[]).map(r=>h('div',{},h('span',{text:'IVA '+V.pct(r.vat_rate_bp)+' su imponibile '+V.euro(r.net_cents)}),h('b',{text:V.euro(r.vat_cents)}))),
    h('div',{class:'pd-total'},h('span',{text:'Totale'}),h('b',{text:V.euro(doc.total_cents)}))),
   doc.notes?h('section',{class:'pd-text'},h('h3',{text:'Note'}),h('p',{text:doc.notes})):null,
   doc.terms?h('section',{class:'pd-text'},h('h3',{text:'Condizioni'}),h('p',{text:doc.terms})):null,
@@ -293,7 +294,7 @@ function productsView(){
  t.append(b);wrap.append(h('div',{class:'vd-scroll'},t));return wrap;
 }
 function productForm(p){
- const f={name:p.name||'',code:p.code||'',description:p.description||'',unit:p.unit||'pz',price:p.id?V.plain(p.unit_price_cents):'',vat:p.id?V.decim(Number(p.vat_rate_bp)/100):'22',active:p.id?p.active:true};
+ const f={name:p.name||'',code:p.code||'',description:p.description||'',unit:p.unit||V.defaults().unit,price:p.id?V.plain(p.unit_price_cents):'',vat:p.id?V.decim(Number(p.vat_rate_bp)/100):V.defaults().vat,active:p.id?p.active:true};
  const inp=(k,attrs)=>h(k==='description'?'textarea':'input',{value:f[k],...attrs,oninput:e=>{f[k]=e.target.value}});
  const form=h('form',{class:'vd-form',onsubmit:async e=>{e.preventDefault();const r=V.productPayload(p,f);if(r.error){say(r.error,'err');return}if(r.nothing){S.product=null;render();return}
   await run('Salvataggio prodotto',async()=>{await post('products',r.action,r.data);S.products=await get('products');S.product=null;render();return 'Prodotto salvato.'})}},
@@ -371,6 +372,10 @@ function settingsView(){
 window.addEventListener('hashchange',route);
 document.addEventListener('DOMContentLoaded',async()=>{
  V.setEnglish(!!(window.RadixI18n&&window.RadixI18n.en));
+ // Outside Italy the defaults are not «22» and «pz»: 20 for a workspace in sterling (the currency kept by the CRM in this
+ // browser), «units» in English; the rate last saved in a document here wins (per browser, no setting to fill in).
+ {const en=!!(window.RadixI18n&&window.RadixI18n.en);let cur='',last='';try{cur=localStorage.getItem('rx-ws-currency')||'';last=localStorage.getItem('rx-quote-vat')||''}catch{}
+  V.setDefaults({vat:last||(cur==='GBP'?'20':cur&&cur!=='EUR'?'0':'22'),unit:en?'units':'pz'})}
  $('vd-workspace').addEventListener('change',e=>{S.workspace=e.target.value;wsMemo.set(S.workspace);S.current=null;S.form=null;loadAll()});
  try{if(await loadWorkspaces())await loadAll();else{S.loaded=true;render()}}
  catch(e){S.loaded=true;say(e.message,'err');render()}

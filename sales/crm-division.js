@@ -8,6 +8,8 @@
 (()=>{
 const C=()=>window.RadixCrmDivisionCore;
 const ws=document.getElementById('workspace');if(!ws)return;
+// Sales Orbis has no «Dipartimento»: no header filter there.
+if(window.RadixCrmProduct?.here?.()){const old=document.getElementById('division');if(old){(old.parentElement&&old.parentElement.children.length===2?old.parentElement:old).hidden=true;document.querySelector('label[for="division"]')?.setAttribute('hidden','')}return}
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const workspace=()=>typeof ws.value==='string'&&UUID.test(ws.value)?ws.value:null;
 const E=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n};

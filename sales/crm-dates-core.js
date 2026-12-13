@@ -17,6 +17,20 @@
    - dateTimeLabel(ms)     «24/10/2026 14:30», hm(ms) «14:30»: ore in sola lettura (Foglio chiamate, «Oggi»). */
 (root=>{
 const ZONE='Europe/Rome';
+// «Sales Orbis» is used outside Italy too: on the product each person sees and types times in the zone of their own
+// device (as Pipedrive or HubSpot do). RADIX, the tests and the server keep ora italiana. Stored values stay UTC.
+let current=null;
+function validZone(z){try{new Intl.DateTimeFormat('en-US',{timeZone:z});return typeof z==='string'&&!!z}catch{return false}}
+function zone(){
+ if(current)return current;
+ const P=root.RadixCrmProduct;
+ if(!P||typeof P.here!=='function')return ZONE;// not known yet: ask again at the next call
+ let z=ZONE;try{if(P.here()){const b=Intl.DateTimeFormat().resolvedOptions().timeZone;if(validZone(b))z=b}}catch{}
+ return current=z;
+}
+const Z=zone;
+function setZone(z){current=validZone(z)?z:null;return zone()}
+const local=()=>zone()!==ZONE;
 const fmt=new Map();
 function parts(ms,zone){
  let f=fmt.get(zone);if(!f){f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});fmt.set(zone,f);}
@@ -36,13 +50,13 @@ function utcMs(iso){
  const ms=Date.parse(m[0]);if(!Number.isFinite(ms))return null;
  return new Date(ms).toISOString().slice(0,19)===`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`?ms:null;
 }
-function toInput(iso,zone=ZONE){
+function toInput(iso,zone=Z()){
  const ms=utcMs(iso);if(ms==null)return '';
  const w=parts(ms,zone);
  return pad(w.year,4)+'-'+pad(w.month)+'-'+pad(w.day)+'T'+pad(w.hour)+':'+pad(w.minute)+(w.second?':'+pad(w.second):'');
 }
 const LOCAL=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/;
-function fromInput(value,zone=ZONE){
+function fromInput(value,zone=Z()){
  const v=String(value??'').trim();if(!v)return {value:null};
  const m=LOCAL.exec(v);if(!m)return {error:'Data e ora non valide.'};
  const [y,mo,d,h,mi,s]=[m[1],m[2],m[3],m[4],m[5],m[6]||'0'].map(Number);
@@ -55,30 +69,30 @@ function fromInput(value,zone=ZONE){
  const ms=fits.length?Math.min(...fits):local-before;
  return {value:new Date(ms).toISOString().slice(0,19)+'Z'};
 }
-function keep(original,value,zone=ZONE){
+function keep(original,value,zone=Z()){
  const ms=original==null||original===''?null:utcMs(original);
  if(ms!=null&&String(value??'').trim()===toInput(original,zone))return {value:ISO.test(String(original).trim())?String(original).trim():new Date(ms).toISOString().slice(0,19)+'Z'};
  return fromInput(value,zone);
 }
 const labels=new Map();
-function label(iso,zone=ZONE){
+function label(iso,zone=Z()){
  const ms=utcMs(iso);if(ms==null)return '';
  let f=labels.get(zone);if(!f){f=new Intl.DateTimeFormat('it-IT',{timeZone:zone,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});labels.set(zone,f);}
  return f.format(new Date(ms));
 }
 // Calendar date of an instant in Rome («Risolto il …»).
-function dayLabel(iso,zone=ZONE){const ms=utcMs(iso);if(ms==null)return '';const w=parts(ms,zone);return pad(w.day)+'/'+pad(w.month)+'/'+pad(w.year,4);}
+function dayLabel(iso,zone=Z()){const ms=utcMs(iso);if(ms==null)return '';const w=parts(ms,zone);return pad(w.day)+'/'+pad(w.month)+'/'+pad(w.year,4);}
 function dateLabel(date){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date??'').trim());return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
-function inputAt(ms,zone=ZONE){if(!Number.isFinite(ms))return '';return toInput(new Date(Math.floor(ms/60e3)*60e3).toISOString(),zone);}
-function fromInputMs(value,zone=ZONE){const r=fromInput(value,zone);return r.value?Date.parse(r.value):null;}
+function inputAt(ms,zone=Z()){if(!Number.isFinite(ms))return '';return toInput(new Date(Math.floor(ms/60e3)*60e3).toISOString(),zone);}
+function fromInputMs(value,zone=Z()){const r=fromInput(value,zone);return r.value?Date.parse(r.value):null;}
 const DAY_RE=/^(\d{4})-(\d{2})-(\d{2})$/;
-function dayOf(ms,zone=ZONE){return Number.isFinite(ms)?inputAt(ms,zone).slice(0,10):''}
+function dayOf(ms,zone=Z()){return Number.isFinite(ms)?inputAt(ms,zone).slice(0,10):''}
 function addDays(day,n){const m=DAY_RE.exec(String(day??''));if(!m)return '';const t=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]+n));return pad(t.getUTCFullYear(),4)+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate())}
-function dayStart(ms,zone=ZONE){const d=dayOf(ms,zone);return d?fromInputMs(d+'T00:00',zone):null}
-function dayEnd(ms,zone=ZONE){const d=dayOf(ms,zone);return d?fromInputMs(addDays(d,1)+'T00:00',zone):null}
+function dayStart(ms,zone=Z()){const d=dayOf(ms,zone);return d?fromInputMs(d+'T00:00',zone):null}
+function dayEnd(ms,zone=Z()){const d=dayOf(ms,zone);return d?fromInputMs(addDays(d,1)+'T00:00',zone):null}
 function weekday(day){const m=DAY_RE.exec(String(day??''));return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCDay():null}
-function dateTimeLabel(ms,zone=ZONE){const v=inputAt(ms,zone);return v?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4)+' '+v.slice(11,16):''}
-function hm(ms,zone=ZONE){return inputAt(ms,zone).slice(11,16)}
-const api={ZONE,toInput,fromInput,keep,label,dayLabel,dateLabel,utcMs,inputAt,fromInputMs,dayOf,addDays,dayStart,dayEnd,weekday,dateTimeLabel,hm};
+function dateTimeLabel(ms,zone=Z()){const v=inputAt(ms,zone);return v?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4)+' '+v.slice(11,16):''}
+function hm(ms,zone=Z()){return inputAt(ms,zone).slice(11,16)}
+const api={ZONE,zone,setZone,local,toInput,fromInput,keep,label,dayLabel,dateLabel,utcMs,inputAt,fromInputMs,dayOf,addDays,dayStart,dayEnd,weekday,dateTimeLabel,hm};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.RadixCrmDates=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

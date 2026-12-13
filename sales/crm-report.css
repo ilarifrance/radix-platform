@@ -83,3 +83,13 @@ a.rp-mini{color:var(--crm-link)}
 .rp-add select:disabled{display:none}
 /* the «Promemoria» box repeats the task list: not above a report */
 html[data-rx-view="report"] #content>aside.reminder{display:none}
+
+/* Indicators side by side and comparison with the period before (crm-report.js). */
+.rp-opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:12px;padding-top:12px;border-top:1px solid var(--crm-line);font-size:13px;color:var(--crm-text)}
+.rp-opts-h{font-size:12px;font-weight:600;color:var(--crm-muted)}
+.rp-tick{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.rp-tick input{width:16px;height:16px;min-height:0;margin:0;padding:0;appearance:auto;flex:none}
+.rp-tick:has(input:disabled){color:var(--crm-subtle);cursor:help}
+.rp-delta{font-size:12px;font-weight:600;color:var(--crm-muted);font-variant-numeric:tabular-nums}
+.rp-delta.up{color:var(--crm-ok)}.rp-delta.down{color:var(--crm-err)}
+.rp-kpi .rp-delta{margin-top:2px}

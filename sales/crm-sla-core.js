@@ -36,9 +36,12 @@ const copy=s=>{const x=s||DEFAULTS,out={business:!!x.business};for(const p of PR
 const same=(a,b)=>JSON.stringify(copy(a))===JSON.stringify(copy(b));
 
 // Europe/Rome wall clock, DST included, through Intl (no library).
-let fmt=null;
+// Sales Orbis: the working hours are those of the person's own zone (RadixCrmDates.zone(), the device), not Rome.
+let fmt=null,fmtZ='';
+const tz=()=>{try{const D=root.RadixCrmDates;if(D&&typeof D.zone==='function')return D.zone()||TZ}catch{}return TZ};
 function parts(ms){
- fmt=fmt||new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short'});
+ const z=tz();if(z!==fmtZ){fmt=null;fmtZ=z}
+ fmt=fmt||new Intl.DateTimeFormat('en-GB',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short'});
  const o={};for(const p of fmt.formatToParts(new Date(ms)))o[p.type]=p.value;
  return {y:+o.year,m:+o.month,d:+o.day,h:+o.hour%24,mi:+o.minute,s:+o.second,dow:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday)};
 }

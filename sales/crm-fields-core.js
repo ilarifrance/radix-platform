@@ -55,7 +55,7 @@ const ROLES=Object.freeze(ROLE_LIST.map(([l])=>Object.freeze([l,l])));
 const f=(key,label,type,o)=>Object.freeze({key,label,type,...(o||{})});
 const address=(p,label)=>[f(p+'street',label||'Via e numero civico','text',{max:200,added:true}),f(p+'zip','CAP','zip',{max:20,added:true}),f(p+'city','Città','text',{max:120,added:true}),f(p+'province','Provincia','text',{max:60,added:true,hint:'Sigla, es. MI'}),f(p+'country','Paese','text',{max:60,added:true})];
 /* Sections in the order of the form and of «Dettagli». `existing` fields predate 011. */
-const SECTIONS=Object.freeze({
+const SECTIONS_ALL=Object.freeze({
  companies:Object.freeze([
   {id:'info',label:'Informazioni',fields:[f('division','Dipartimento','text',{max:120,added:true,suggest:true,hint:'L’azienda o il dipartimento che segui per questo cliente'}),f('legal_name','Ragione sociale','text',{max:200,added:true}),f('account_type','Tipo','select',{options:ACCOUNT_TYPES,added:true}),f('rating','Valutazione','select',{options:RATINGS,added:true}),f('owner_id','Responsabile','member',{added:true}),f('parent_company_id','Azienda capogruppo','company',{added:true}),f('industry','Settore','choice',{options:INDUSTRIES,max:120}),f('website','Sito web','url',{max:300}),f('email','Email','email',{max:254}),f('phone','Telefono','tel',{max:40}),f('city','Città (sede)','text',{max:120}),f('annual_revenue_cents','Fatturato annuo (€)','money',{added:true}),f('employees','Dipendenti','int',{added:true})]},
   {id:'billing',label:'Indirizzo di fatturazione',fields:address('billing_')},
@@ -69,6 +69,9 @@ const SECTIONS=Object.freeze({
   {id:'other',label:'Altro',fields:[f('birthdate','Data di nascita','date',{added:true}),f('lead_source','Origine del contatto','text',{max:80,added:true,hint:'Es. Fiera, Sito web, Passaparola'}),f('preferred_language','Lingua preferita','text',{max:40,added:true}),f('notes','Note','area',{max:4000})]}
  ].map(Object.freeze))
 });
+// Sales Orbis has no «Dipartimento» (Francesco, 12/12: it was for one RADIX customer): the field leaves forms, details and lists there.
+const NO_DIVISION=!!(root&&root.RadixCrmProduct&&root.RadixCrmProduct.here&&root.RadixCrmProduct.here());
+const SECTIONS=NO_DIVISION?Object.freeze(Object.fromEntries(Object.entries(SECTIONS_ALL).map(([k,v])=>[k,Object.freeze(v.map(s=>Object.freeze({...s,fields:Object.freeze(s.fields.filter(x=>x.key!=='division'))})))]))):SECTIONS_ALL;
 const FIELDS={};for(const k of Object.keys(SECTIONS)){FIELDS[k]=Object.freeze(Object.fromEntries(SECTIONS[k].flatMap(s=>s.fields).map(x=>[x.key,x])))}
 const ADDED=Object.freeze(Object.fromEntries(Object.keys(SECTIONS).map(k=>[k,Object.freeze(Object.values(FIELDS[k]).filter(x=>x.added).map(x=>x.key))])));
 const fieldOf=(kind,key)=>(FIELDS[kind]||{})[key]||null;

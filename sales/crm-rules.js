@@ -40,11 +40,12 @@ R.load=load;
    drafts and the «Registro»; the rules themselves are read-only there. mode 'settings' (Impostazioni › CRM): switch
    rules on or off, add, edit and delete them; no counts, because that page does not load the CRM records. */
 function panel(options){
+ const PRODUCT=!!(root.RadixCrmProduct&&root.RadixCrmProduct.here&&root.RadixCrmProduct.here());
  const mode=options&&options.mode==='settings'?'settings':'proposals',settings=mode==='settings';
  const st={row:null,list:[],loaded:false,quotes:[],quoteNote:'',tab:'regole',editing:null,openDrafts:new Set(),drafts:new Map()};
- const box=E('details',undefined,'panel crm-automations crm-rules'+(settings?' is-settings':''));box.append(E('summary',settings?'Regole delle automazioni':'Automazioni'));
+ const box=E('details',undefined,'panel crm-automations crm-rules'+(settings?' is-settings':''));box.append(E('summary',settings?'Regole delle automazioni':PRODUCT?'Attività suggerite':'Automazioni'));
  const intro=settings?E('p','Le regole propongono attività e bozze email nel CRM (Attività › Automazioni): nulla parte da solo, chi lavora nel CRM conferma. Qui le attivi, le disattivi e ne aggiungi di tue; le attività all’ingresso in una fase si impostano sulla fase della pipeline.','muted')
-  :E('p','Le regole propongono attività e bozze email dai dati caricati: nulla parte da solo, confermi tu. Le regole si attivano e si modificano in Impostazioni › CRM.','muted');
+  :E('p',PRODUCT?'Il CRM guarda i tuoi dati e ti suggerisce le attività che mancano, per esempio il primo contatto per chi è appena entrato. Con «Crea» diventano attività nel tuo elenco: prima vedi quali, e nulla parte da solo. Quali suggerimenti ricevere si sceglie in Impostazioni › CRM.':'Le regole propongono attività e bozze email dai dati caricati: nulla parte da solo, confermi tu. Le regole si attivano e si modificano in Impostazioni › CRM.','muted');
  if(!settings){const a=E('a','Impostazioni › CRM › Regole','crm-rules-settings-link');a.href='/impostazioni.html?area=sales#crm';intro.append(' ',a)}
  const tabs=E('div',undefined,'crm-rules-tabs');tabs.setAttribute('role','tablist');
  const body=E('div',undefined,'crm-rules-body');
@@ -74,7 +75,7 @@ function panel(options){
  }
  function rulesList(){
   // In Impostazioni the records are not loaded: the rules are listed without what they would propose.
-  const wrap=E('div',undefined,'crm-rules-list'),runs=settings?R.effective(st.list).map(rule=>({rule,items:[],skipped:[]})):R.evaluate(st.list,data(),opts()),edit=settings&&canEdit();
+  const idle=[],wrap=E('div',undefined,'crm-rules-list'),runs=settings?R.effective(st.list).map(rule=>({rule,items:[],skipped:[]})):R.evaluate(st.list,data(),opts()),edit=settings&&canEdit();
   if(st.quoteNote)wrap.append(E('p',st.quoteNote,'notice'));
   if(!st.loaded)wrap.append(E('p','Regole personalizzate non lette: sono attive le sei regole predefinite.','muted'));
   for(const runOne of runs){const rule=runOne.rule,n=runOne.items.length,email=!rule.builtin&&rule.do.type==='email';
@@ -89,11 +90,13 @@ function panel(options){
     const sw=E('label',undefined,'crm-rule-switch');sw.append(toggle,E('span','Attiva'));sw.title=edit?'Attiva o disattiva per tutto il workspace':'Solo owner e admin cambiano le regole';
     acts.append(sw)}
    else if(email){const b=B(st.openDrafts.has(rule.id)?'Chiudi bozze':'Vedi bozze',()=>{st.openDrafts.has(rule.id)?st.openDrafts.delete(rule.id):st.openDrafts.add(rule.id);draw()});b.disabled=!rule.on||!n;acts.append(b)}
-   else{const b=B('Applica',()=>apply(rule.id),'primary');b.disabled=!rule.on||!n;acts.append(b)}
+   else{const b=B(PRODUCT&&n?'Crea '+plural(n,'attività','attività'):'Applica',()=>apply(rule.id),'primary');b.disabled=!rule.on||!n;if(!(PRODUCT&&!n))acts.append(b)}
    if(edit&&!rule.builtin&&st.loaded){acts.append(B('Modifica',()=>{st.editing={...rule};draw()}),B('Elimina',()=>{if(window.confirm('Eliminare la regola «'+rule.name+'»? Le attività già create restano.'))save(R.remove(st.list,rule.id),'Regola eliminata.')},'danger'))}
    row.append(head,count,desc,acts);
    if(email&&rule.on&&st.openDrafts.has(rule.id))row.append(drafts(rule,runOne.items));
-   wrap.append(row)}
+   if(PRODUCT&&!settings&&!n)idle.push(row);else wrap.append(row)}
+  // Sales Orbis: what there is to do first; the suggestions with nothing to propose stay folded below.
+  if(idle.length){if(idle.length===runs.length)wrap.append(E('p','Nessun suggerimento in questo momento: sei in pari.','muted crm-rules-none'));const more=E('details',undefined,'crm-rules-idle');more.append(E('summary',plural(idle.length,'suggerimento senza nulla da fare','suggerimenti senza nulla da fare')),...idle);wrap.append(more)}
   if(edit&&st.loaded){const add=B('Nuova regola',()=>{st.editing={id:R.newId(st.list),name:'',on:true,when:{type:'deal-stale',days:14},do:{type:'task',kind:'call',title:'',days:1,to:'owner'}};draw()},'primary');const bar=E('div',undefined,'actions crm-rules-add');bar.append(add,E('span','Massimo '+R.MAX_RULES+' regole personalizzate, da un elenco chiuso di eventi e azioni.','muted'));wrap.append(bar)}
   else if(settings&&!edit)wrap.append(E('p','Le regole si configurano da owner e admin del workspace; tu puoi applicarne le proposte nel CRM.','muted'));
   return wrap;
@@ -101,7 +104,8 @@ function panel(options){
  async function apply(id){
   const a=app(),runOne=R.evaluate(st.list,data(),opts()).find(x=>x.rule.id===id);if(!runOne||!runOne.items.length){draw();return}
   const items=runOne.items.filter(x=>x.task);if(!items.length)return;
-  if(!window.confirm('«'+runOne.rule.name+'»: creare '+items.length+' attività?\n'+items.slice(0,10).map(x=>'• '+x.task.title).join('\n')+(items.length>10?'\n…':'')))return;
+  const ask=root.RadixCrmImportMap&&root.RadixCrmImportMap.confirm,lines=[...items.slice(0,8).map(x=>'• '+x.task.title),...(items.length>8?['… e altre '+(items.length-8)+'.']:[]),'Le trovi in Attività, assegnate e con la scadenza indicata dalla regola. Le puoi cambiare o cancellare una per una.'];
+  if(!(ask?await ask('Creare '+plural(items.length,'attività','attività')+' da «'+runOne.rule.name+'»?',lines,'Crea'):window.confirm('«'+runOne.rule.name+'»: creare '+items.length+' attività?\n'+items.slice(0,10).map(x=>'• '+x.task.title).join('\n')+(items.length>10?'\n…':''))))return;
   let done=0;const failed=[];
   await run('Applico la regola…',async()=>{for(const x of items){try{await post('tasks','create',x.task);done++}catch(e){failed.push(e.message)}}});
   await a.refresh(false);a.notice('«'+runOne.rule.name+'»: '+done+' attività create.');if(failed.length)a.error('Non create: '+failed.length+' · '+failed[0]);

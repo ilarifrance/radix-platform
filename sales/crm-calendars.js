@@ -69,30 +69,33 @@ function feedBox(){const ws=wsOf();if(feedEl&&ws&&feedEl.dataset.ws===ws&&feed.w
 
 /* ---------- Deep link from a feed event: ?ws=…&contatto=… opens the contact's Customer360 ---------- */
 (function deepLink(){
- const q=new URLSearchParams(location.search),id=q.get('contatto'),ws=q.get('ws');if(!UUID.test(id||''))return;
+ // Also ?opportunita=… and ?azienda=… (the Pipeline drawer links the full record of a deal this way).
+ const q=new URLSearchParams(location.search),ws=q.get('ws');
+ const kind=[['contatto','contacts'],['opportunita','opportunities'],['azienda','companies']].find(([k])=>UUID.test(q.get(k)||''));if(!kind)return;
+ const id=q.get(kind[0]),subject=kind[1];
  let tries=0,switched=false;
- const done=()=>{clearInterval(t);const u=new URL(location.href);u.searchParams.delete('contatto');u.searchParams.delete('ws');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash)};
+ const done=()=>{clearInterval(t);const u=new URL(location.href);for(const k of ['contatto','opportunita','azienda','ws'])u.searchParams.delete(k);history.replaceState(null,'',u.pathname+(u.search||'')+u.hash)};
  const t=setInterval(()=>{const a=window.RadixSalesApp;if(++tries>80)return done();if(!a||!a.state.ready||a.state.busy)return;
   if(UUID.test(ws||'')&&a.state.workspace!==ws){if(switched||!a.state.workspaces.some(w=>w.id===ws))return done();
    const sel=document.getElementById('workspace');if(!sel)return done();switched=true;sel.value=ws;sel.dispatchEvent(new Event('change'));return}
-  const row=(a.rows('contacts')||[]).find(r=>r.id===id)||{id,name:'Contatto'};done();a.openCustomer('contacts',row)},250);
+  const row=(a.rows(subject)||[]).find(r=>r.id===id)||{id,name:subject==='contacts'?'Contatto':subject==='companies'?'Azienda':'Opportunità'};done();a.openCustomer(subject,row)},250);
 })();
 
 /* ---------- «Calendari esterni»: the person's own links ---------- */
-const src={ws:null,rows:null,error:'',pending:null,busy:new Map(),busyPending:new Map(),busyError:'',note:''};
+const src={ws:null,ms:null,rows:null,error:'',pending:null,busy:new Map(),busyPending:new Map(),busyError:'',note:''};
 const changed=()=>{try{document.dispatchEvent(new CustomEvent('radix-calendars-changed'))}catch{}};
 function resetSources(ws){src.ws=ws;src.rows=null;src.error='';src.pending=null;src.busy.clear();src.busyPending.clear();src.busyError=''}
 function loadSources(ws,force){
  if(src.ws!==ws||force)resetSources(ws);
  if(src.rows||src.pending)return src.pending||Promise.resolve(src.rows);
- src.pending=get({entity:'calendar_sources',workspace:ws,offset:'0'}).then(d=>{if(src.ws===ws)src.rows=d.rows||[]}).catch(e=>{if(src.ws===ws){src.error=e.message;src.rows=[]}}).finally(()=>{if(src.ws===ws)src.pending=null});
+ src.pending=get({entity:'calendar_sources',workspace:ws,offset:'0'}).then(d=>{if(src.ws===ws){src.rows=d.rows||[];src.ms=d.microsoft||null}}).catch(e=>{if(src.ws===ws){src.error=e.message;src.rows=[]}}).finally(()=>{if(src.ws===ws)src.pending=null});
  return src.pending;
 }
 const STEPS={
  outlook:['Apri Outlook sul web (outlook.office.com o outlook.live.com) › Impostazioni (⚙) › Calendario › Calendari condivisi.','In «Pubblica un calendario» scegli il calendario e «Può visualizzare quando sono occupato» (o tutti i dettagli), poi Pubblica.','Copia il link ICS (finisce con .ics, non quello HTML) e incollalo qui.'],
  google:['Apri Google Calendar dal computer › Impostazioni (⚙).','In «Impostazioni per i miei calendari» scegli il calendario › Integra calendario.','Copia l’«Indirizzo segreto in formato iCal» (finisce con basic.ics) e incollalo qui.']};
 const PROVIDERS={outlook:'Outlook lavoro',google:'Google personale'};
-const when=iso=>{if(!iso)return '';const d=new Date(iso);if(!Number.isFinite(+d))return '';return d.toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'})};
+const when=iso=>{if(!iso)return '';const d=new Date(iso);if(!Number.isFinite(+d))return '';return d.toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')})};
 function sourceItem(box,ws,r){
  const li=E('li');const head=E('div',undefined,'cal-src-head');head.append(E('b',r.label),E('span',r.host+' · link salvato','cal-src-host'));li.append(head);
  li.append(r.status==='error'?E('p',r.last_error||'Calendario non leggibile.','cal-src-err'):E('p',r.status==='ok'?'Letto '+when(r.last_fetched_at):'Non ancora letto: premi «Aggiorna».','cal-src-ok'));
@@ -142,6 +145,12 @@ function fillSources(box){
  if(!src.rows){box.append(E('p','Carico i tuoi calendari…','cal-empty'));return}
  if(src.error)box.append(E('p',src.error,'cal-src-err'));
  if(src.rows.length){const ul=E('ul',undefined,'cal-src-list');for(const r of src.rows)ul.append(sourceItem(box,ws,r));box.append(ul)}
+ // Outlook in both directions, through the mailbox connected with Microsoft 365 (api/_sales_ms_calendar.js).
+ const ms=E('div',undefined,'cal-src-ms');
+ if(src.ms&&src.ms.provider==='google'){ms.append(E('b','Google Calendar di '+src.ms.address+': collegato in lettura e scrittura'),E('p','Attività con scadenza, chiamate e riunioni in programma finiscono da sole nel tuo Google Calendar; i tuoi impegni di Google Calendar si vedono qui.','cal-src-ok'))}
+ else if(src.ms){ms.append(E('b','Outlook di '+src.ms.address+': collegato in lettura e scrittura'),E('p','Attività con scadenza, chiamate e riunioni in programma finiscono da sole nel tuo calendario Outlook; i tuoi impegni di Outlook si vedono qui.','cal-src-ok'))}
+ else ms.append(E('b','Outlook o Google Calendar in lettura e scrittura'),E('p','Collega la tua casella con «Microsoft 365 / Outlook» oppure con «Google» in Impostazioni › Caselle email: attività, chiamate e riunioni finiranno da sole nel tuo calendario.','cal-empty'));
+ box.append(ms);
  if(!src.error&&src.rows.length<5)box.append(addForm(box,ws));
  box.append(hoursForm());
 }
@@ -174,7 +183,7 @@ function busyFor(from,to){const now=ensureBusy(from,to);if(now)return Promise.re
 // (start/end are midnights in Rome): one all-day event per Rome date, dated like calendar-view.js's all-day items
 // (the browser's midnight of that date), so it lands on the same day in every zone.
 function busyEvents(from,to){
- const rows=ensureBusy(from,to)||[];const names=new Map((src.rows||[]).map(r=>[r.id,r.label]));
+ const rows=ensureBusy(from,to)||[];const names=new Map((src.rows||[]).map(r=>[r.id,r.label]));names.set('microsoft','Outlook');names.set('google','Google Calendar');
  const out=[];
  for(const b of rows){const from=names.get(b.source)||'Calendario esterno',title=b.summary||from,sub=b.summary?from:'';
   if(b.allDay){const D=window.RadixCrmDates;for(let day=D.dayOf(b.start),n=0;n<400&&D.fromInputMs(day+'T00:00')<b.end;day=D.addDays(day,1),n++){
@@ -196,9 +205,11 @@ function workHours(){
 function setWorkHours(v){try{localStorage.setItem(HOURS_KEY,JSON.stringify(v))}catch{}}
 // Slots are in ora italiana (Europe/Rome, RadixFreeBusy.DEFAULT_ZONE = RadixCrmDates.ZONE) whatever the browser's zone:
 // working hours, labels and the value handed to onPick, like the date fields they fill.
-const slotValue=(fb,ms)=>{const w=fb.wall(ms,fb.DEFAULT_ZONE);return String(w.y).padStart(4,'0')+'-'+pad(w.m)+'-'+pad(w.d)+'T'+pad(w.h)+':'+pad(w.mi)};
+// On «Sales Orbis» the zone is the one of the person's device (RadixCrmDates.zone()), elsewhere ora italiana.
+const slotZone=fb=>globalThis.RadixCrmDates&&globalThis.RadixCrmDates.zone?globalThis.RadixCrmDates.zone():fb.DEFAULT_ZONE;
+const slotValue=(fb,ms)=>{const w=fb.wall(ms,slotZone(fb));return String(w.y).padStart(4,'0')+'-'+pad(w.m)+'-'+pad(w.d)+'T'+pad(w.h)+':'+pad(w.mi)};
 const DAYS=['dom','lun','mar','mer','gio','ven','sab'];
-const slotLabel=(fb,ms)=>{const w=fb.wall(ms,fb.DEFAULT_ZONE);return DAYS[w.wd]+' '+w.d+'/'+w.m+' · '+pad(w.h)+':'+pad(w.mi)};
+const slotLabel=(fb,ms)=>{const w=fb.wall(ms,slotZone(fb));return DAYS[w.wd]+' '+w.d+'/'+w.m+' · '+pad(w.h)+':'+pad(w.mi)};
 /* «Slot liberi» for the call dialog and the record forms: the next free slots in working hours, from the external calendars and the CRM.
    onPick(value) gets the 'YYYY-MM-DDTHH:mm' of an <input type=datetime-local> in ora italiana (read back with RadixCrmDates.fromInput). */
 function slotPicker({onPick}){
@@ -210,7 +221,7 @@ function slotPicker({onPick}){
  let busy=null,crm=[];
  function draw(){const fb=FB();list.replaceChildren();if(!fb){note.textContent='Slot non disponibili.';return}
   if(!busy){list.append(E('span','Cerco gli slot liberi…','cs-slots-wait'));return}
-  const slots=fb.freeSlots({busy:fb.merge(busy,crm),zone:fb.DEFAULT_ZONE,now:Date.now()+15*6e4,days:14,slot:len,buffer:h.buffer,hours:{start:h.start,end:h.end},weekdays:h.weekdays,limit:8,perDay:3,step:30});
+  const slots=fb.freeSlots({busy:fb.merge(busy,crm),zone:slotZone(fb),now:Date.now()+15*6e4,days:14,slot:len,buffer:h.buffer,hours:{start:h.start,end:h.end},weekdays:h.weekdays,limit:8,perDay:3,step:30});
   if(!slots.length)list.append(E('span','Nessuno slot libero nei prossimi 14 giorni nell’orario di lavoro.','cs-slots-wait'));
   for(const s of slots){const b=E('button',slotLabel(fb,s.start));b.type='button';b.setAttribute('aria-pressed','false');b.onclick=()=>{list.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');onPick(slotValue(fb,s.start))};list.append(b)}}
  (async()=>{

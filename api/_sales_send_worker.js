@@ -94,16 +94,16 @@ function sqlDb(sql){
 }
 // One SMTP transport per mailbox and run; the password is decrypted only here, in memory.
 function smtpSender({env,createTransport,fetchImpl,saveToken}){
- const cache=new Map(),mailboxes=require('./_sales_mailboxes'),ms=require('./_ms_oauth');
+ const cache=new Map(),mailboxes=require('./_sales_mailboxes'),providers=require('./_oauth_providers');
  return async(m,msg)=>{
   const k=m.workspace_id+':'+m.id;let t=cache.get(k);
   // Microsoft 365 mailbox: Graph sendMail with a short-lived access token (refreshed once per run); Microsoft may rotate the refresh token.
-  if(m.provider==='microsoft'){
+  if(providers.is(m.provider)){const ms=providers.of(m.provider);
    if(!t){let rt;try{rt=ms.openToken(m,env)}catch(e){const err=new Error(e.message);err.code='EAUTH';throw err}
     const r=await ms.refresh(env,rt,fetchImpl);
     if(r.refresh_token&&r.refresh_token!==rt&&saveToken)await saveToken(m,ms.sealToken(r.refresh_token,m.workspace_id,m.id,env));
     t={access:r.access_token};cache.set(k,t)}
-   return ms.sendMail(t.access,{to:msg.to,subject:msg.subject,text:msg.text,unsubscribe:msg.unsubscribe},fetchImpl);
+   return ms.sendMail(t.access,{fromName:m.from_name,fromEmail:m.from_email,to:msg.to,subject:msg.subject,text:msg.text,unsubscribe:msg.unsubscribe},fetchImpl);
   }
   if(!t){let pass;try{pass=mcrypto.decrypt(m,env)}catch(e){const err=new Error(e.message);err.code='EAUTH';throw err}t=createTransport(mailboxes.transportOptions(m,pass));cache.set(k,t)}
   return t.sendMail({from:mailboxes.fromOf(m),to:msg.to,subject:msg.subject,text:msg.text,list:{unsubscribe:msg.unsubscribe},headers:{'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}});
@@ -124,8 +124,10 @@ function createHandler({getSql=()=>require('./_db').sql(),env=process.env,create
   if(!ok)return res.status(401).json({error:'Non autorizzato.'});
   if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return res.status(405).json({error:'Metodo non consentito.'})}
   try{
-   const db=sqlDb(getSql()),result=await runWorker({db,send:smtpSender({env,createTransport,fetchImpl,saveToken:db.saveToken})});
-   return res.status(200).json({ok:true,...result});
+   const sql=getSql(),db=sqlDb(sql),result=await runWorker({db,send:smtpSender({env,createTransport,fetchImpl,saveToken:db.saveToken})});
+   // Emails of the activity reminders (api/_sales_reminders.js): its own failure never hides the result of the queue.
+   let extra={};try{extra=await require('./_sales_reminders').runEmails({sql,mailer:require('./_auth_guard').mailer(env,createTransport)})}catch(e){console.error('reminder emails failed',e&&e.code)}
+   return res.status(200).json({ok:true,...result,...extra});
   }catch(e){
    // Codes only: never the message, which could quote data of a row.
    console.error('send queue worker failed',e&&e.code);

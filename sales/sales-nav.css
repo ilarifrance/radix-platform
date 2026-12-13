@@ -36,6 +36,7 @@ a.sx-link:focus-visible,.sx-fold>.sx-label:focus-visible{outline:2px solid #57f6
   .sx-group{flex-direction:row;gap:4px;flex:none}
   .sx-label{display:none}
   .sx-fold{display:none}
+  .sx-fold.sx-more{display:flex}
   a.sx-link{flex:none;min-height:36px!important;padding:6px 11px!important;font-size:13px!important}
   a.sx-link::before{width:16px!important;height:16px!important}
 }
@@ -78,3 +79,47 @@ html.sx-no-crm #main>.metrics,html.sx-no-crm #main>.filterbar,html.sx-no-crm #ma
   body:has(>div.layout>nav#navigation)>header>div>label{display:none}
   body:has(>div.layout>nav#navigation)>header select{max-width:200px}
 }
+
+/* Sales Orbis (html[data-product], sales/crm-product.js): links to RADIX pages the product does not serve stay hidden. */
+html[data-product] a[href*="control-center"], html[data-product] a[href^="https://claude.ai/"] { display: none !important; }
+/* A static page's own old menu stays hidden until sales-nav.js replaces it: while the script was still loading, the
+   browser painted it as a column of raw links («scritte strane» on every page change). If the script never runs, it shows after 4 s. */
+aside:has(+script[src="/sales/sales-nav.js"]):not(.sx-side){visibility:hidden;animation:sx-reveal 0s 4s forwards}
+@keyframes sx-reveal{to{visibility:visible}}
+
+/* Sales Orbis: a feature the plan does not include stays in the menu, marked «Non attivo». */
+a.sx-link.sx-off{opacity:.62}
+a.sx-link .sx-badge{margin-left:auto;padding:1px 7px;border-radius:999px;border:1px solid currentColor;font-size:10.5px;font-weight:600;line-height:1.5;white-space:nowrap;opacity:.85}
+
+/* Phone: the top bar fits the screen (the workspace name shrinks, search and «Aggiorna» keep a usable width) and the
+   group «Altro» of the menu lies on the same row as the other links instead of opening as a column. */
+@media (max-width:900px){
+  body:has(>div.layout>nav#navigation)>header>.tb-search{flex:1 1 44px;min-width:44px}
+  body:has(>div.layout>nav#navigation)>header>div:has(>select){flex:1 1 90px;min-width:0}
+  body:has(>div.layout>nav#navigation)>header select{width:100%;max-width:none;min-width:0;text-overflow:ellipsis}
+  body:has(>div.layout>nav#navigation)>header>#refresh,body:has(>div.layout>nav#navigation)>header>.rx-lang,body:has(>div.layout>nav#navigation)>header>.tb-add{flex:none}
+  /* While the search is in use it takes the row: the workspace, the language and «Aggiorna» come back when it is left. */
+  body:has(>div.layout>nav#navigation)>header:has(.tb-search:focus-within)>.tb-search{flex:1 1 100%;max-width:none}
+  body:has(>div.layout>nav#navigation)>header:has(.tb-search:focus-within)>:is(div:has(>select),.rx-lang,#refresh){display:none}
+  .sx-fold.sx-more{flex-direction:row;align-items:center;gap:4px}
+  .sx-fold.sx-more>.sx-label{flex:none;min-height:36px;padding:0 8px;gap:6px}
+  .sx-fold.sx-more::details-content{display:flex;flex-direction:row;gap:4px}
+  .sx-fold.sx-more:not([open])::details-content{display:none}
+}
+/* Sales Orbis: until sales-nav.js has drawn the product menu (.sx-side), the page's own RADIX menu stays out of sight,
+   so passing from one page to the other never flashes the old dark menu. The column keeps its place. */
+html[data-product] aside.rail:not(.sx-side), html[data-product] aside.sidebar:not(.sx-side), html[data-product] aside.nav:not(.sx-side) { background: var(--crm-card, #fff) !important; border-color: transparent !important; }
+html[data-product] aside.rail:not(.sx-side) > *, html[data-product] aside.sidebar:not(.sx-side) > *, html[data-product] aside.nav:not(.sx-side) > * { visibility: hidden !important; }
+/* Drop-down arrows with room from the edge (Francesco, 12/12): our own arrow, drawn with gradients (the pages allow no inline images). */
+html[data-product] select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;padding-right:38px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 21px) calc(50% + 1px),calc(100% - 15px) calc(50% + 1px);background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+/* The logo is not a menu entry: no dark box behind it on hover or focus (12/12). */
+html[data-product] .sx-brand:hover,html[data-product] .sx-brand:focus,html[data-product] #navigation>.sx-brand:hover{background:none!important;box-shadow:none!important}
+
+/* «Extreme» under Lead Intelligence and Campagne (sales-nav.js markLead): a small second line, so the name is whole. */
+html[data-product] a.sx-link.sx-off{opacity:1;flex-wrap:wrap;row-gap:0!important}
+html[data-product] a.sx-link .sx-badge{flex:0 0 100%;margin:-3px 0 0 35px;padding:0;border:0;background:none;color:var(--crm-accent,#5b2be0);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.4;opacity:.9}
+@media (max-width:900px){html[data-product] a.sx-link.sx-off{flex-wrap:nowrap}html[data-product] a.sx-link .sx-badge{flex:none;margin:0 0 0 2px}}
+/* Sales Orbis: the product's mark (sales/icons/sales-orbis.svg) beside the name, name set tight like the logo. */
+html[data-product] .sx-side .sx-brand,html[data-product] #navigation>.sx-brand{padding-left:50px!important;min-height:36px;letter-spacing:-.01em!important;font-weight:800!important;font-size:20px!important;background:url(/sales/icons/sales-orbis.svg) 8px 0/36px 36px no-repeat!important}
+html[data-product] .sx-brand small{letter-spacing:.18em!important;margin-top:5px!important}
+@media (max-width:900px){html[data-product] .sx-side .sx-brand,html[data-product] #navigation>.sx-brand{padding-left:36px!important;min-height:28px;line-height:28px!important;font-size:16px!important;background-size:28px 28px!important;background-position:2px 0!important}}

@@ -12,6 +12,8 @@ const camt=require('../lib/accounting/camt');
 const vat=require('../lib/accounting/vat');
 const reconcile=require('../lib/accounting/reconcile');
 const assets=require('../lib/accounting/assets');
+// Required here by name: copilot.js loads it through an alias the Vercel bundler does not follow.
+require('../lib/accounting/management');
 const copilot=require('../lib/accounting/copilot');
 const pricing=require('../lib/accounting/pricing');
 const feeInvoice=require('../lib/accounting/fee-invoice');
