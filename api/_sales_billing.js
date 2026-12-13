@@ -10,6 +10,11 @@ const crypto=require('node:crypto');
 const ENTITY='billing';
 const PRICE_ENV=Object.freeze({completo:'STRIPE_PRICE_COMPLETO',avanzato:'STRIPE_PRICE_AVANZATO',extreme:'STRIPE_PRICE_EXTREME'});
 const PAID=Object.keys(PRICE_ENV);
+/* Prices are net of VAT (business customers). A company based in Italy pays Italian VAT on top: the Stripe tax rate
+   STRIPE_TAX_RATE_IT (22%, exclusive, made in Stripe by the owner of the site) is set on its subscription. A company based
+   abroad pays the price as it is. Where the company is based is asked on the plan page, before Stripe opens. */
+const COUNTRIES=Object.freeze(['IT','other']);
+const taxRateOf=env=>{const v=String((env||{}).STRIPE_TAX_RATE_IT||'');return /^txr_[A-Za-z0-9]{6,}$/.test(v)?v:''};
 class BillingError extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(status,message)=>{throw new BillingError(status,message)};
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
@@ -19,7 +24,9 @@ const priceOf=(env,plan)=>{const v=String((env||{})[PRICE_ENV[plan]]||'');return
 const offered=env=>env&&env.STRIPE_SECRET_KEY&&env.STRIPE_WEBHOOK_SECRET?PAID.filter(p=>priceOf(env,p)):[];
 function command(body){
  if(!object(body)||Object.keys(body).some(k=>!['workspace','entity','action','data'].includes(k))||body.entity!==ENTITY||!uuid(body.workspace)||!object(body.data))fail(400,'Richiesta di pagamento non valida.');
- if(body.action==='checkout'){if(Object.keys(body.data).join()!=='plan'||!PAID.includes(body.data.plan))fail(400,'Piano non valido.');return {workspace:body.workspace,entity:ENTITY,action:'checkout',data:{plan:body.data.plan}}}
+ if(body.action==='checkout'){if(Object.keys(body.data).some(k=>!['plan','country'].includes(k))||!PAID.includes(body.data.plan))fail(400,'Piano non valido.');
+  if(body.data.country!==undefined&&!COUNTRIES.includes(body.data.country))fail(400,'Scegli dove ha sede la tua azienda.');
+  return {workspace:body.workspace,entity:ENTITY,action:'checkout',data:{plan:body.data.plan,...(body.data.country?{country:body.data.country}:{})}}}
  if(body.action==='portal'){if(Object.keys(body.data).length)fail(400,'Richiesta di pagamento non valida.');return {workspace:body.workspace,entity:ENTITY,action:'portal',data:{}}}
  fail(400,'Richiesta di pagamento non valida.');
 }
@@ -39,10 +46,10 @@ function originOf(req,env){
 }
 const BACK='/impostazioni.html?area=sales';
 // One seat per member who can work in the CRM (viewers only read: no seat).
-function checkoutParams({workspace,plan,price,seats,email,origin,customer,lang}){
+function checkoutParams({workspace,plan,price,seats,email,origin,customer,lang,taxRate}){
  return {mode:'subscription',locale:lang==='en'?'en':'it',...(customer?{customer}:{customer_email:email||undefined}),client_reference_id:workspace,
   line_items:[{price,quantity:seats,adjustable_quantity:{enabled:true,minimum:1,maximum:500}}],
-  metadata:{workspace,plan},subscription_data:{metadata:{workspace,plan}},billing_address_collection:'required',tax_id_collection:{enabled:true},...(customer?{customer_update:{name:'auto',address:'auto'}}:{}),
+  metadata:{workspace,plan},subscription_data:{metadata:{workspace,plan},...(taxRate?{default_tax_rates:[taxRate]}:{})},billing_address_collection:'required',tax_id_collection:{enabled:true},...(customer?{customer_update:{name:'auto',address:'auto'}}:{}),
   success_url:origin+BACK+'&pagamento=ok#piano',cancel_url:origin+BACK+'&pagamento=annullato#piano'};
 }
 async function ids(sql,workspace){
@@ -60,10 +67,13 @@ async function handle(c,{sql,role,user,env=process.env,req,fetchImpl,lang}){
   if(!s.url)fail(502,'Il servizio di pagamento non risponde: riprova tra poco.');return {url:s.url};
  }
  const price=priceOf(env,c.data.plan);if(!price)fail(400,'Questo piano non si può ancora acquistare online: scrivi a sales@salesorbis.com.');
+ // A company based in Italy never pays without VAT: until the tax rate is set, it is asked to write to us.
+ const taxRate=c.data.country==='IT'?taxRateOf(env):'';
+ if(c.data.country==='IT'&&!taxRate)fail(503,'Per le aziende con sede in Italia il pagamento online non è ancora attivo: scrivi a sales@salesorbis.com.');
  // A workspace that already pays changes plan from the portal: never two subscriptions for one workspace.
  if(have.stripe_subscription)fail(409,'Questo workspace ha già un abbonamento: per cambiarlo usa «Gestisci abbonamento».');
  const n=await sql("SELECT count(*)::int AS n FROM sales_memberships WHERE workspace_id=$1 AND role<>'viewer'",[c.workspace]);
- const s=await stripe(env,'checkout/sessions',checkoutParams({workspace:c.workspace,plan:c.data.plan,price,seats:Math.max(1,Number(n[0]&&n[0].n)||1),email:user&&user.email,origin,customer:have.stripe_customer,lang}),fetchImpl);
+ const s=await stripe(env,'checkout/sessions',checkoutParams({workspace:c.workspace,plan:c.data.plan,price,seats:Math.max(1,Number(n[0]&&n[0].n)||1),email:user&&user.email,origin,customer:have.stripe_customer,lang,taxRate}),fetchImpl);
  if(!s.url)fail(502,'Il servizio di pagamento non risponde: riprova tra poco.');return {url:s.url};
 }
 // Stripe-Signature: t=<time>,v1=<hmac of "t.body"> with the endpoint secret; 5 minutes of tolerance.
@@ -102,4 +112,4 @@ async function webhook({sql,raw,signature,env=process.env,now}){
  }
  return {received:true,ignored:true};
 }
-module.exports={ENTITY,PRICE_ENV,PAID,BillingError,offered,priceOf,command,checkoutParams,handle,verifyWebhook,webhook,form};
+module.exports={ENTITY,PRICE_ENV,PAID,COUNTRIES,taxRateOf,BillingError,offered,priceOf,command,checkoutParams,handle,verifyWebhook,webhook,form};

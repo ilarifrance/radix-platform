@@ -303,9 +303,17 @@ async function planCard(){
   const row=E('div',undefined,'st-actions'),b=B('Gestisci abbonamento',()=>pay('portal',{},b),'st-btn st-primary');row.append(b);c.append(row);
  }else if(buy.length&&manage){
   c.append(E('p','Scegli un piano','st-strong'),E('p','Si paga con carta nella pagina sicura di Stripe, un utente per ogni persona del workspace. Prima di pagare vedi il totale; puoi disdire quando vuoi.','st-note'));
+  // Prices are net of VAT: a company based in Italy pays 22% on top, a company abroad pays the price as it is.
+  const en=!!(root.RadixI18n&&root.RadixI18n.en);let seat=null;try{seat=localStorage.getItem('rx-bill-country')}catch{}
+  const cl=E('label',undefined,'st-field'),csel=E('select');csel.id='st-bill-country';cl.append(E('span','Sede della tua azienda'),csel);
+  for(const [k,t] of [['IT','Italia'],['other','Altro paese']]){const o=E('option',t);o.value=k;csel.append(o)}
+  csel.value=seat==='IT'||seat==='other'?seat:en?'other':'IT';
+  const vat=E('p','','st-note');const say=()=>{vat.textContent=csel.value==='IT'?'Prezzi IVA esclusa: per le aziende con sede in Italia si aggiunge l’IVA al 22%.':'Prezzi IVA esclusa: per le aziende con sede fuori dall’Italia il prezzo resta questo.'};say();
+  csel.addEventListener('change',()=>{try{localStorage.setItem('rx-bill-country',csel.value)}catch{}say()});
+  c.append(cl,vat);
   const list=E('div',undefined,'st-plans');
-  for(const p of buy){const box=E('div',undefined,'st-plan'+(p===plan?' st-plan-on':''));box.append(E('b',PLAN_TEXT[p][0]),E('span',PLAN_PRICE[p]+' € per utente al mese','st-plan-price'),E('small',PLAN_TEXT[p][1]));
-   const b=B('Scegli '+PLAN_TEXT[p][0],()=>pay('checkout',{plan:p},b),'st-btn st-primary');box.append(b);list.append(box)}
+  for(const p of buy){const box=E('div',undefined,'st-plan'+(p===plan?' st-plan-on':''));box.append(E('b',PLAN_TEXT[p][0]),E('span',PLAN_PRICE[p]+' € per utente al mese, IVA esclusa','st-plan-price'),E('small',PLAN_TEXT[p][1]));
+   const b=B('Scegli '+PLAN_TEXT[p][0],()=>pay('checkout',{plan:p,country:csel.value},b),'st-btn st-primary');box.append(b);list.append(box)}
   c.append(list);
  }else if(buy.length&&plan==='prova')c.append(E('p','Il piano lo sceglie e lo paga un owner o un admin del workspace.','st-note'));
  else if(plan==='prova'){const how=E('p','Per continuare dopo la prova scegli un piano: Completo, Avanzato o Extreme. Scrivi a ','st-note');const m=A('sales@salesorbis.com','mailto:sales@salesorbis.com');m.setAttribute('data-i18n-skip','');how.append(m,' e lo attiviamo noi; i tuoi dati restano dove sono.');c.append(how)}

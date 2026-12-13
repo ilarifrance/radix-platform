@@ -57,7 +57,7 @@ test('wiring: the page, the route and the migration',()=>{
  const a=fs.readFileSync('api/accounting.js','utf8');assert.match(a,/req\.query\.stripe==='sales'\?salesStripeWebhook/);assert.match(a,/bodyParser:false/);
  const s=fs.readFileSync('api/_sales.js','utf8');assert.match(s,/if\(c\.billing\)\{if\(!onProduct\)fail\(404/);
  const m=fs.readFileSync('migrations/sales/027_trial_end.sql','utf8');assert.match(m,/ADD COLUMN IF NOT EXISTS stripe_customer text/);assert.match(m,/ADD COLUMN IF NOT EXISTS stripe_subscription text/);
- const p=fs.readFileSync('shell/settings.js','utf8');assert.match(p,/Gestisci abbonamento/);assert.match(p,/pay\('checkout',\{plan:p\},b\)/);
+ const p=fs.readFileSync('shell/settings.js','utf8');assert.match(p,/Gestisci abbonamento/);assert.match(p,/pay\('checkout',\{plan:p,country:csel\.value\},b\)/);
  for(const f of ['api/_sales_billing.js','shell/settings.js'])assert.doesNotMatch(fs.readFileSync(f,'utf8'),/sk_(live|test)_|whsec_[A-Za-z0-9]/,'no key in the code');
 });
 test('settings: buy and subscribed appear only when Stripe is set up',async()=>{
@@ -71,4 +71,14 @@ test('settings: buy and subscribed appear only when Stripe is set up',async()=>{
 test('the webhook function finds every accounting module when bundled: management is required by name', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'api', '_accounting.js'), 'utf8');
   assert.match(src, /require\('\.\.\/lib\/accounting\/management'\)/);
+});
+
+test('VAT: prices are net; a company in Italy gets the Italian tax rate on its subscription, a company abroad pays the price as it is',async()=>{
+ assert.deepEqual(cmd('checkout',{plan:'extreme',country:'IT'}).data,{plan:'extreme',country:'IT'});
+ assert.throws(()=>cmd('checkout',{plan:'extreme',country:'FR'}),e=>e.status===400);
+ const base={workspace:ws,plan:'completo',price:'price_finto0001',seats:2,origin:'https://example.test'};
+ assert.deepEqual(B.checkoutParams({...base,taxRate:'txr_finto0001'}).subscription_data.default_tax_rates,['txr_finto0001']);
+ assert.equal(B.checkoutParams(base).subscription_data.default_tax_rates,undefined);
+ assert.equal(B.taxRateOf({STRIPE_TAX_RATE_IT:'txr_finto0001'}),'txr_finto0001');assert.equal(B.taxRateOf({STRIPE_TAX_RATE_IT:'22'}),'');
+ const p=fs.readFileSync('shell/settings.js','utf8');assert.match(p,/IVA esclusa/);
 });
