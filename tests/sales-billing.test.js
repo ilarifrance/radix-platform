@@ -80,5 +80,5 @@ test('VAT: prices are net; a company in Italy gets the Italian tax rate on its s
  assert.deepEqual(B.checkoutParams({...base,taxRate:'txr_finto0001'}).subscription_data.default_tax_rates,['txr_finto0001']);
  assert.equal(B.checkoutParams(base).subscription_data.default_tax_rates,undefined);
  assert.equal(B.taxRateOf({STRIPE_TAX_RATE_IT:'txr_finto0001'}),'txr_finto0001');assert.equal(B.taxRateOf({STRIPE_TAX_RATE_IT:'22'}),'');
- const p=fs.readFileSync('shell/settings.js','utf8');assert.match(p,/IVA esclusa/);
+ const p=fs.readFileSync('shell/settings.js','utf8');assert.match(p,/st-bill-country/);assert.doesNotMatch(p,/IVA esclusa/);
 });
