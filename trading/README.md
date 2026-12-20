@@ -202,6 +202,16 @@ Il riepilogo del venerdi' riporta anche oro e osservazioni; `--from` stampa le s
 `--completa-notizie` da' il verdetto notizie (segnato «a posteriori») alle operazioni registrate prima dello sdoppiamento.
 Tutto osservazione, nessun euro.
 
+Corsia «B1, lascia correre» dal 20/12/2026 (Francesco: «riusciamo a replicare la stessa logica?», la gestione del suo amico sui
+CFD: stop a pareggio appena in guadagno, poi lasciar correre). Stessi segnali degli indici, tabella propria `m60_b1_trades`,
+prefisso `[SIMULATO B1]`: nessun target e nessuna scadenza; stop −3% sulla chiusura; quando una chiusura supera l'entrata del
++1,5% lo stop sale al prezzo d'entrata (uscita «pareggio») e poi segue a −1,5% dal massimo delle chiusure (uscita «a seguire»);
+uscita all'apertura dopo la chiusura sotto lo stop in vigore. E' la variante B1 dello studio del 4-5/12 (SPY 2005-19 / 2020-26:
+1,59 / 1,61 per euro perso contro 1,36 / 1,55 del metodo60, 60% vinte, perdita massima −7%), scritta prima e non piu' toccata;
+`--from` la ricalcola con questo codice (sezione `b1`, con la sua tabella della leva) e il riepilogo del venerdi' la confronta
+con le altre corsie. L'entrata discrezionale dell'amico non e' replicabile con una regola e la taglia 20-27x azzera il conto
+in entrambi i periodi. Solo simulazione.
+
 ## Agente notizie (solo osservazione)
 
 `news_agent.py` (14/11/2026): un modello di linguaggio legge i titoli delle testate gia' in archivio (RSS e GDELT, tabella

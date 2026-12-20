@@ -14,7 +14,7 @@
     python -m radix_trading candles          # figure delle candele e modello a vicini, con le probabilita' di dopo
     python -m radix_trading backtest         # walk-forward delle strategie di partenza + cancello 1
     python -m radix_trading confronto        # A0/A1 crypto, B0-B3 ETF e combinazione: stessi dati, costi, quote intere, tasse
-    python -m radix_trading metodo60         # corsie simulate «metodo 60%» (indici statistica / + notizie, oro, osservazioni; --from: passato e leva)
+    python -m radix_trading metodo60         # corsie simulate «metodo 60%» (indici statistica / + notizie, oro, osservazioni, B1 «lascia correre»; --from: passato e leva)
     python -m radix_trading axi --file x.txt # diario del conto Axi: legge un estratto MT4 incollato in un file
     python -m radix_trading agente-notizie   # classifica i titoli delle testate per famiglia e intensita' (chiave in .env)
     python -m radix_trading osservatorio-notizie [--rapporto|--accendi|--spegni]  # osservatorio al minuto: un giro / rapporto / interruttore dell'hourly

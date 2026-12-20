@@ -100,7 +100,8 @@ def test_step_signals_then_opens_then_closes_and_reports():
     now = datetime(last.year, last.month, last.day, 23, 30, tzinfo=timezone.utc)
     out = m60.step(st, now, send=sent.append)
     assert out["segnali"] == ["SPY"] and out["aperte"] == [] and out["chiuse"] == []
-    assert len(sent) == 1 and sent[0].startswith("[SIMULATO metodo60] Segnale di oggi su S&P 500 (SPY)") and "Domani all'apertura" in sent[0]
+    assert len(sent) == 2 and sent[0].startswith("[SIMULATO metodo60] Segnale di oggi su S&P 500 (SPY)") and "Domani all'apertura" in sent[0]
+    assert sent[1].startswith("[SIMULATO B1] Stesso segnale su S&P 500 (SPY)")          # la corsia B1 (20/12) sullo stesso segnale
     # senza archivio notizie il verdetto e' «non so»: il segnale resta nella corsia statistica
     assert "Notizie: archivio notizie non disponibile → solo la corsia statistica." in sent[0]
     row = st.conn.execute("SELECT status, entry FROM m60_trades").fetchone()
@@ -108,14 +109,15 @@ def test_step_signals_then_opens_then_closes_and_reports():
     # il giro dopo, senza dati nuovi: niente doppioni
     sent.clear()
     out = m60.step(st, now, send=sent.append)
-    assert out == {"segnali": [], "aperte": [], "chiuse": [], "riepilogo": None, "notizie": 0} and sent == []
+    assert out == {"segnali": [], "aperte": [], "chiuse": [], "riepilogo": None, "notizie": 0,
+                   "b1": {"segnali": [], "aperte": [], "chiuse": []}} and sent == []
     # arriva la barra dopo: entrata all'apertura, poi il target nel giorno seguente
     d1, d2 = pd.bdate_range(last, periods=3)[1:]
     more = pd.DataFrame({"open": [101.0, 102.0], "high": [102.0, 104.5], "low": [100.0, 101.5], "close": [101.5, 104.0], "volume": 1.0},
                         index=pd.DatetimeIndex([d1, d2]).tz_localize("UTC"))
     st.upsert_bars(m60.VENUE, "SPY", "1d", more.iloc[:1])
     out = m60.step(st, datetime(d1.year, d1.month, d1.day, 23, 30, tzinfo=timezone.utc), send=sent.append)
-    assert out["aperte"] == ["SPY"] and "Entrata su S&P 500 (SPY) a 101.00" in sent[-1]
+    assert out["aperte"] == ["SPY"] and out["b1"]["aperte"] == ["SPY"] and "Entrata su S&P 500 (SPY) a 101.00" in sent[-1]
     st.upsert_bars(m60.VENUE, "SPY", "1d", more.iloc[1:])
     now2 = datetime(d2.year, d2.month, d2.day, 23, 30, tzinfo=timezone.utc)
     out = m60.step(st, now2, send=sent.append)
@@ -196,7 +198,7 @@ def test_step_ignores_todays_partial_bar_and_defers_the_report_until_the_close()
     assert not m60.market_closed(early.replace(hour=21, minute=4)) and m60.market_closed(early.replace(hour=21, minute=5))
     late = early.replace(hour=22, minute=30)
     out = m60.step(st, late, send=sent.append)
-    assert out["segnali"] == ["SPY"] and out["riepilogo"] and len(sent) == 2
+    assert out["segnali"] == ["SPY"] and out["riepilogo"] and len(sent) == 3          # segnale, segnale B1, riepilogo
     assert st.conn.execute("SELECT week FROM m60_reports").fetchone() == (late.strftime("%G-W%V"),)
     # settimana saltata al venerdi' (Mac spento): il riepilogo parte al primo giro del fine settimana, una volta sola
     st2 = _store(rows, start)
@@ -218,7 +220,7 @@ def test_weekly_report_is_recorded_only_when_telegram_took_it():
     week = saturday.strftime("%G-W%V")
     failed = []
     out = m60.step(st, saturday, send=lambda text: failed.append(text) or False)
-    assert out["riepilogo"] and len(failed) == 2                              # segnale + riepilogo tentati
+    assert out["riepilogo"] and len(failed) == 3                              # segnale, segnale B1 e riepilogo tentati
     assert st.conn.execute("SELECT COUNT(*) FROM m60_reports").fetchone() == (0,)
     # il giro dopo (domenica, rete tornata) lo rimanda e solo allora lo segna
     sent = []
@@ -254,7 +256,7 @@ def test_step_refreshes_today_and_records_the_news_lane(monkeypatch):
                        index=pd.DatetimeIndex([d1]).tz_localize("UTC"))
     st.upsert_bars(m60.VENUE, "SPY", "1d", bar)
     out = m60.step(st, datetime(d1.year, d1.month, d1.day, 23, 30, tzinfo=timezone.utc), send=sent.append)
-    assert out["chiuse"] == ["SPY"] and "[anche corsia + notizie]" in sent[-1]
+    assert out["chiuse"] == ["SPY"] and any("Chiusa (target)" in m and "[anche corsia + notizie]" in m for m in sent)
     rep = m60.report_text(st, "2025-W40")
     assert "Corsia + notizie (solo i segnali con una notizia forte): 1 operazioni chiuse, 1 vinte (100%)" in rep
     # la riga della leva: la misura della corsia e' leva 2, a leva 1 la meta', a leva 5 due volte e mezzo
@@ -407,3 +409,81 @@ def test_replay_reports_gold_and_observations():
     assert obs["russia_oro"]["operazioni"] == 0
     # la tabella della leva resta sugli indici: una sola operazione (SPY)
     assert rep["totale"]["operazioni"] == 1 and set(rep["leva"]) == set(m60.LEVERS)
+
+
+def test_simulate_b1_stop_breakeven_trailing_and_no_expiry():
+    sig = pd.Timestamp("2025-01-01")
+    # stop −3% sulla chiusura: uscita all'apertura dopo, anche in gap
+    bars = _bars([(100, 101, 99, 99.1), (100, 101, 96, 96.5), (95, 97, 94, 96)])
+    t = m60.simulate_b1(bars, sig)
+    assert t["status"] == "chiusa" and t["how"] == "stop" and t["entry"] == 100 and t["exit"] == 95 and t["pnl"] < -0.05 * m60.NOTIONAL_EUR
+    # −2,5% sulla chiusura non ferma, il minimo intraday sotto −3% nemmeno; lo stop resta −3%
+    bars = _bars([(100, 101, 99, 99.1), (100, 101, 96, 97.5), (97, 98, 96, 97.6)])
+    t = m60.simulate_b1(bars, sig)
+    assert t["status"] == "aperta" and t["how"] is None and abs(t["stop_level"] - 97) < 1e-9 and t["target_level"] is None
+    # pareggio: la chiusura a +1,5% porta lo stop all'entrata (il −1,5% dal massimo sarebbe sotto), la chiusura a 100 fa uscire
+    bars = _bars([(100, 101, 99, 99.1), (100, 102, 99.5, 101.5), (101, 101.5, 99.5, 100.0), (100.2, 101, 99, 100.5)])
+    t = m60.simulate_b1(bars, sig)
+    assert t["how"] == "pareggio" and t["exit"] == 100.2 and t["exit_day"] == "2025-01-06"
+    assert abs(t["pnl"] - (0.002 * m60.NOTIONAL_EUR - t["costs"])) < 1e-6
+    # a seguire: chiusure 103 e 105 portano lo stop a 103,425; la chiusura 103,3 e' sotto → fuori all'apertura dopo, in utile
+    bars = _bars([(100, 101, 99, 99.1), (100, 103.5, 99.5, 103), (103, 105.5, 102.5, 105), (104.5, 105, 103, 103.3), (103.5, 104, 103, 103.8)])
+    t = m60.simulate_b1(bars, sig)
+    assert t["how"] == "a seguire" and t["exit"] == 103.5 and t["exit_day"] == "2025-01-07" and t["pnl"] > 0.03 * m60.NOTIONAL_EUR
+    assert t["massimo"] == 105 and abs(t["stop_level"] - 105 * 0.985) < 1e-9
+    # senza scadenza: dodici giorni piatti sopra l'entrata restano aperti (il metodo60 esce a tempo il decimo)
+    flat = [(100, 101, 99, 99.1)] + [(100, 101, 99.5, 100.2)] * 12
+    t = m60.simulate_b1(_bars(flat), sig)
+    assert t["status"] == "aperta" and t["how"] is None and m60.simulate(_bars(flat), sig)["how"] == "tempo"
+    # stop scattato ma apertura dopo non ancora in archivio: aperta, con il come gia' scritto
+    bars = _bars([(100, 101, 99, 99.1), (100, 101, 96, 96.5)])
+    t = m60.simulate_b1(bars, sig)
+    assert t["status"] == "aperta" and t["how"] == "stop" and t["exit"] is None
+    # segnale senza apertura dopo: segnalata
+    assert m60.simulate_b1(_bars([(100, 101, 99, 99.1)]), sig)["status"] == "segnalata"
+
+
+def test_step_runs_the_b1_lane_on_the_same_signals_in_its_own_table():
+    start = "2025-01-01"
+    rows = _flat(200) + [(101, 103, 100.5, 100.6)]          # ultimo giorno: segnale su SPY
+    st = _store(rows, start)
+    last = pd.bdate_range(start, periods=len(rows))[-1]
+    sent = []
+    out = m60.step(st, datetime(last.year, last.month, last.day, 23, 30, tzinfo=timezone.utc), send=sent.append)
+    assert out["segnali"] == ["SPY"] and out["b1"] == {"segnali": ["SPY"], "aperte": [], "chiuse": []}
+    assert len(sent) == 2 and sent[1].startswith("[SIMULATO B1] Stesso segnale su S&P 500 (SPY) (chiusura 100.60 sul minimo di giornata")
+    assert "a +1,5% lo stop sale al prezzo d'entrata e poi segue a −1,5% dal massimo delle chiusure; nessun target, nessuna scadenza" in sent[1]
+    assert st.conn.execute("SELECT symbol, lane, status, temi FROM m60_b1_trades").fetchall() == \
+        [("SPY", "b1", "segnalata", "archivio notizie non disponibile")]
+    assert st.conn.execute("SELECT COUNT(*) FROM m60_trades").fetchone() == (1,)      # nessun conflitto con la corsia indici
+    # cinque barre: entrata 101; il metodo60 esce al target il secondo giorno, la B1 porta lo stop a seguire ed esce il quinto
+    days = pd.bdate_range(last, periods=6)[1:]
+    more = pd.DataFrame({"open": [101.0, 102.0, 104.5, 105.5, 104.8], "high": [102.0, 104.5, 107.0, 106.0, 105.0],
+                         "low": [100.0, 101.5, 104.0, 104.0, 104.0], "close": [101.5, 104.0, 106.5, 104.5, 104.6], "volume": 1.0},
+                        index=pd.DatetimeIndex(days).tz_localize("UTC"))
+    st.upsert_bars(m60.VENUE, "SPY", "1d", more)
+    d = days[-1]
+    out = m60.step(st, datetime(d.year, d.month, d.day, 23, 30, tzinfo=timezone.utc), send=sent.append)
+    assert out["aperte"] == ["SPY"] and out["chiuse"] == ["SPY"] and out["b1"] == {"segnali": [], "aperte": ["SPY"], "chiuse": ["SPY"]}
+    m60_row = st.conn.execute("SELECT how, exit FROM m60_trades").fetchone()
+    assert m60_row[0] == "target" and abs(m60_row[1] - 101 * 1.03) < 1e-9
+    b1_row = st.conn.execute("SELECT status, how, exit, pnl FROM m60_b1_trades").fetchone()
+    assert b1_row[0] == "chiusa" and b1_row[1] == "a seguire" and b1_row[2] == 104.8 and b1_row[3] > 0.035 * m60.NOTIONAL_EUR
+    assert any(m.startswith("[SIMULATO B1] Entrata su S&P 500 (SPY) a 101.00") and "stop in vigore sulla chiusura" in m for m in sent)
+    assert any(m.startswith("[SIMULATO B1] Chiusa (a seguire) l'operazione su S&P 500 (SPY): da 101.00 a 104.80 (+3.76%)") for m in sent)
+    rep = m60.report_text(st, "2025-W40")
+    assert ("Corsia B1 (stessi segnali, gestione «lascia correre»: stop −3% sulla chiusura, pareggio a +1,5%, poi a seguire −1,5% dal massimo, "
+            "senza target né scadenza): 1 operazioni chiuse, 1 vinte (100%)") in rep
+    assert "(uscite: 0 stop, 0 pareggio, 1 a seguire); in corso 0." in rep and "B1 1,6 (studio del 4/12" in rep
+
+
+def test_replay_reports_the_b1_lane_with_its_leverage_table():
+    rows = _flat(200) + [(101, 103, 100.5, 100.6)] + [(101, 102, 100, 101.5), (102, 104.5, 101.5, 104), (104.5, 107, 104, 106.5),
+                                                      (105.5, 106, 104, 104.5), (104.8, 105, 104, 104.6)] + [(104.6, 105, 104, 104.6)] * 8
+    st = _store(rows, "2025-01-01")
+    rep = m60.replay(st, "2025-01-01")
+    assert rep["totale"]["operazioni"] == 1 and rep["totale"]["per_uscita"]["target"] == 1
+    b1 = rep["b1"]
+    assert b1["operazioni"] == 1 and b1["per_uscita"]["a seguire"] == 1 and b1["risultato"] > rep["totale"]["risultato"]
+    assert b1["periodi"]["dal_2020"]["operazioni"] == 1 and b1["periodi"]["fino_2019"]["operazioni"] == 0
+    assert set(b1["leva"]) == set(m60.LEVERS) and b1["leva"][1]["conto_finale"] > m60.ACCOUNT_EUR and b1["leva"][1]["azzerato"] is None
