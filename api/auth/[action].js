@@ -3,6 +3,7 @@
 // Dynamic route: api/auth/[action].js. Existing public URLs are unchanged.
 const { sql } = require('../_db');
 const { hashPassword, verifyPassword, signSessionToken, buildSessionCookie, buildClearCookie, getSessionUser } = require('../_auth');
+const guard = require('../_login_guard');
 
 async function login(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Usa POST' });
@@ -13,9 +14,12 @@ async function login(req, res) {
   const { email, password } = body || {};
   if (!email || !password) return res.status(400).json({ error: 'Email e password sono obbligatorie.' });
   const normalizedEmail = String(email).trim().toLowerCase();
+  const ip = guard.ipOf(req);
+  const userAgent = (req.headers && req.headers['user-agent']) || '';
   let rows;
   try {
     const client = sql();
+    if ((await guard.check(client, { email: normalizedEmail, ip })).blocked) return guard.tooMany(res);
     rows = await client`SELECT id, email, name, password_hash FROM users WHERE email = ${normalizedEmail} LIMIT 1`;
   } catch (err) {
     return res.status(500).json({
@@ -25,6 +29,7 @@ async function login(req, res) {
   }
   const user = rows[0];
   if (!user || !verifyPassword(password, user.password_hash)) {
+    await guard.record(sql(), { email: normalizedEmail, ip, ok: false, userAgent });
     return res.status(401).json({ error: 'Email o password errati.' });
   }
   // Accounts created by the accounting sign-up (/contabilita/) are clients: they use their own session and
@@ -36,6 +41,7 @@ async function login(req, res) {
   } catch (err) {
     if (!err || err.code !== '42P01') return res.status(500).json({ error: 'Errore database durante l\'accesso.' });
   }
+  await guard.record(sql(), { email: normalizedEmail, ip, ok: true, userAgent });
   const token = signSessionToken({ uid: user.id, email: user.email, name: user.name });
   res.setHeader('Set-Cookie', buildSessionCookie(token));
   return res.status(200).json({ ok: true, user: { id: user.id, email: user.email, name: user.name } });

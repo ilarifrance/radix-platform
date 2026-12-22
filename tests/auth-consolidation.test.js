@@ -72,3 +72,21 @@ test('unknown action: 404', async () => {
   await loadHandler()({ method: 'GET', query: { action: 'other' } }, reply);
   assert.equal(reply.code, 404);
 });
+test('login: blocked with 429 after too many failures for the email', async () => {
+  const filename = require('node:path').resolve(__dirname, '../api/auth/[action].js');
+  const Module = require('node:module');
+  const originalLoad = Module._load;
+  Module._load = function(request, parent) {
+    if (parent && parent.filename === filename && request === '../_db') {
+      return { sql: () => async (parts) => /auth_login_events/.test(parts.join('')) ? [{ by_email: 5, by_ip: 5 }] : [{ id: 9, email: 'a@b.test', password_hash: 'secret' }] };
+    }
+    if (parent && parent.filename === filename && request === '../_auth') return { verifyPassword: (p, s) => p === s, signSessionToken: () => 't', buildSessionCookie: t => 'c=' + t, buildClearCookie: () => '', getSessionUser: () => null };
+    return originalLoad.apply(this, arguments);
+  };
+  let handler;
+  try { delete require.cache[filename]; handler = require(filename); } finally { Module._load = originalLoad; }
+  const reply = res();
+  await handler({ method: 'POST', query: { action: 'login' }, headers: {}, body: { email: 'a@b.test', password: 'secret' } }, reply);
+  assert.equal(reply.code, 429);
+  assert.equal(reply.headers['Set-Cookie'], undefined);
+});
