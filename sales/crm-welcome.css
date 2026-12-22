@@ -1,0 +1,64 @@
+/* First-access questions of Sales Orbis (sales/crm-welcome.js). */
+.wl-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:0;border-radius:20px;padding:26px 32px 24px;background:var(--crm-card);color:var(--crm-text);box-shadow:var(--crm-shadow);font:inherit}
+.wl-dialog::backdrop{background:rgba(20,16,40,.55);backdrop-filter:blur(3px)}
+.wl-steps{display:flex;gap:0;list-style:none;margin:0 0 24px;padding:0}
+.wl-steps li{position:relative;flex:1 1 0;display:grid;justify-items:center;gap:6px;min-width:0;font-size:13px;color:var(--crm-muted);text-align:center}
+.wl-steps li+li::before{content:"";position:absolute;top:14px;right:calc(50% + 20px);left:calc(-50% + 20px);height:2px;background:var(--crm-line)}
+.wl-steps li.is-done+li::before{background:var(--crm-accent)}
+.wl-num{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--crm-line);background:var(--crm-card);font-size:13px;font-weight:700;line-height:1}
+.wl-steps .is-now .wl-num,.wl-steps .is-done .wl-num{border-color:var(--crm-accent);background:var(--crm-accent);color:var(--crm-on-accent)}
+.wl-steps .is-now{color:var(--crm-text);font-weight:700}
+.wl-dialog h2{margin:0 0 6px;font-size:26px;line-height:1.2;letter-spacing:-.01em}
+.wl-lead{margin:0 0 4px;font-size:15px;color:var(--crm-muted)}
+.wl-body{display:grid;gap:18px;margin:12px 0 24px}
+.wl-set{margin:0;padding:0;border:0;min-width:0}
+.wl-set legend{padding:0;margin:0 0 8px;font-size:15px;font-weight:700}
+.wl-chips{display:flex;flex-wrap:wrap;gap:8px}
+.wl-chip{position:relative;display:inline-flex;margin:0;cursor:pointer}
+.wl-chip input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.wl-chip span{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1.5px solid var(--crm-line);border-radius:999px;font-size:15px;font-weight:600;background:var(--crm-card)}
+.wl-chip input:checked+span{border-color:var(--crm-accent);background:var(--crm-accent-soft);color:var(--crm-accent)}
+.wl-chip input:focus-visible+span{outline:3px solid var(--crm-accent);outline-offset:2px}
+.wl-goals{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wl-goal{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;padding:8px 14px;border:1.5px solid var(--crm-line);border-radius:12px;font-size:15px;font-weight:600;cursor:pointer}
+.wl-goal:has(input:checked){border-color:var(--crm-accent);background:var(--crm-accent-soft)}
+.wl-goal input,.wl-examples input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--crm-accent)}
+.wl-examples{display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 14px;border-radius:12px;background:var(--crm-accent-soft);cursor:pointer}
+.wl-examples span{display:grid;gap:2px}
+.wl-examples b{font-size:15px}
+.wl-examples small{font-size:14px;color:var(--crm-muted)}
+.wl-field{display:grid;gap:6px;margin:0;font-size:15px;font-weight:700}
+.wl-field input,.wl-field select{min-height:46px;padding:8px 12px;border:1.5px solid var(--crm-line);border-radius:10px;font:inherit;font-size:15px;font-weight:400;background:var(--crm-card);color:var(--crm-text)}
+.wl-err{margin:0;font-size:14px;color:var(--crm-err)}
+.wl-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wl-dialog button.wl-go{min-height:46px;margin:0;padding:10px 26px;border:0;border-radius:10px;background:var(--crm-accent);color:var(--crm-on-accent);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.wl-dialog button.wl-skip{min-height:44px;margin:0;padding:8px 10px;border:0;background:transparent;color:var(--crm-muted);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;box-shadow:none}
+.wl-dialog button:disabled{opacity:.6;cursor:progress}
+.wl-dialog button:focus-visible,.wl-field :focus-visible{outline:3px solid var(--crm-accent);outline-offset:2px}
+@media (max-width:560px){.wl-goals{grid-template-columns:1fr}.wl-dialog{padding:20px 18px}.wl-name{font-size:12px}.wl-dialog h2{font-size:22px}}
+/* The tour after the questions (sales/crm-tour.js). */
+html.has-tour body{padding-bottom:110px}
+.tr-bar{position:fixed;z-index:60;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:20px;width:min(1040px,calc(100vw - 32px));padding:14px 18px;border-radius:16px;background:#1d1535;color:#fff;box-shadow:0 18px 50px rgba(20,16,40,.35);font-size:15px}
+.tr-steps{display:flex;gap:14px;list-style:none;margin:0;padding:0;flex:none}
+.tr-steps li{display:flex;align-items:center;gap:6px;color:#b9b0d6;font-size:13px;font-weight:600}
+.tr-num{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid #6b5f95;font-size:12px;font-weight:700;line-height:1}
+.tr-steps .is-now{color:#fff}
+.tr-steps .is-now .tr-num,.tr-steps .is-done .tr-num{border-color:#a78bfa;background:#a78bfa;color:#1d1535}
+.tr-text{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.tr-text b{font-size:15px}
+.tr-text span{font-size:14px;color:#d9d3ee}
+.tr-act{display:flex;align-items:center;gap:8px;flex:none}
+a.tr-go,button.tr-go{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 20px;border:0;border-radius:10px;background:#a78bfa;color:#1d1535;font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}
+a.tr-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;color:#d9d3ee;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+a.tr-close{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 6px;color:#b9b0d6;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.tr-bar a:focus-visible,.tr-done :focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:900px){.tr-bar{flex-wrap:wrap;gap:10px;bottom:10px}.tr-name{display:none}.tr-text{flex-basis:100%;order:3}.tr-act{margin-left:auto}html.has-tour body{padding-bottom:190px}}
+.tr-done{width:min(460px,calc(100vw - 32px));border:0;border-radius:20px;padding:30px 30px 24px;background:#fff;color:#1d1535;box-shadow:0 18px 50px rgba(20,16,40,.35);text-align:center;font:inherit}
+.tr-done::backdrop{background:rgba(20,16,40,.55)}
+.tr-done-mark{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:#ede9fe;color:#6d28d9;font-size:28px;font-weight:700}
+.tr-done h2{margin:0 0 8px;font-size:24px}
+.tr-done p{margin:0 0 22px;font-size:15px;color:#5b5675}
+.tr-done-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tr-done a.tr-back{color:#5b5675}
+.tr-done button.tr-go{background:#6d28d9;color:#fff}
+.tr-done :focus-visible{outline-color:#6d28d9}

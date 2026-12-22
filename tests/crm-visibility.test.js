@@ -65,7 +65,7 @@ test('reserved row «__visibilita__»: validated, kept apart from segments, hidd
  assert.throws(()=>cmd('create',{name:'__sla__',filters:{visibility:{ownOnly:true}}}),/riservato/);
  const db=fakeDb(),store=createStore(db.sql);
  await store.read({workspace:W,entity:'segments',offset:0},2);
- assert.deepEqual(db.seen.at(-1)[1][3],['__regole__','__sla__','__visibilita__','__trova_email__'],'the plain segment list excludes it');
+ assert.deepEqual(db.seen.at(-1)[1][3],['__regole__','__sla__','__visibilita__','__profili__','__trova_email__'],'the plain segment list excludes it');
  // Handler: every member reads it; only owners/admins write it.
  const calls=[];let role='member';
  const fake={membership:async()=>({role}),sql:async q=>{calls.push(q);return /SELECT name FROM sales_segments/.test(q)?[{name:'__visibilita__'}]:[]},hidden:async()=>[],read:async c=>[{c}],command:async c=>({ok:c.entity})};
@@ -81,7 +81,7 @@ test('reserved row «__visibilita__»: validated, kept apart from segments, hidd
 
 test('predicate: one helper, read inside SQL; only member/viewer with ownOnly=true are narrowed',()=>{
  const p=vis.visible('opportunities');
- assert.match(p,/^\(NOT EXISTS\(SELECT 1 FROM sales_memberships v_m JOIN sales_segments v_s/);
+ assert.match(p,/^\(NOT \(EXISTS\(SELECT 1 FROM sales_memberships v_m JOIN sales_segments v_s/);
  assert.match(p,/v_m\.role IN\('member','viewer'\)/);assert.match(p,/lower\(btrim\(v_s\.name\)\)='__visibilita__'/);assert.match(p,/->'visibility'->>'ownOnly'='true'/);
  assert.match(p,/t\.owner_id=\$2 OR t\.created_by=\$2/);
  assert.match(vis.visible('tasks'),/t\.assignee_id=\$2 OR t\.created_by=\$2/);assert.match(vis.visible('tickets'),/t\.assignee_id=\$2/);
@@ -126,7 +126,7 @@ test('aggregates and side paths carry the predicate: dashboard, Customer360, doc
  assert.ok(dash.includes("t.outcome='open' AND "+vis.visible('opportunities')+') AS open_amount_cents'),'pipeline value');
  await store.read({workspace:W,entity:'customer360',subject:'companies',id:ID,offset:0},2);
  const c360=seen.at(-1)[0];for(const e of PERSONAL.filter(e=>e!=='leads'))assert.ok(c360.includes(vis.visible(e)),'Customer360 '+e);
- assert.match(c360,/WITH root AS \(SELECT to_jsonb\(t\) AS r FROM sales_companies t WHERE t\.workspace_id=\$1 AND t\.id=\$3::uuid AND EXISTS[^]*?\(NOT EXISTS/,'a hidden root gives no rows');
+ assert.match(c360,/WITH root AS \(SELECT to_jsonb\(t\) AS r FROM sales_companies t WHERE t\.workspace_id=\$1 AND t\.id=\$3::uuid AND EXISTS[^]*?\(NOT \(EXISTS/,'a hidden root gives no rows');
  await store.read({workspace:W,entity:'export',subject:'companies',offset:0},2);assert.ok(seen.at(-1)[0].includes(vis.visible('companies')));
  const docs=createDocumentsStore(sql);
  await docs.read({workspace:W,entity:'documents',offset:0},2);assert.ok(seen.at(-1)[0].includes(vis.visible('documents')));

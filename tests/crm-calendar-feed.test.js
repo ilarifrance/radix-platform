@@ -100,7 +100,7 @@ test('handler: valid token → text/calendar of that user, membership checked ev
  assert.deepEqual(strictIcs(r.body),[]);assert.ok(r.body.includes('radix.example/radix-sales.html?ws='));
  assert.deepEqual(calls[0],['membership',W,7]);
  const tq=calls.find(c=>/FROM sales_tasks/.test(c[0])),iq=calls.find(c=>/FROM sales_interactions/.test(c[0]));
- assert.deepEqual(tq[1],[W,7]);assert.match(tq[0],/t\.assignee_id=\$2 AND t\.status<>'done'/);assert.match(tq[0],/interval '14 days' AND now\(\)\+interval '90 days'/);assert.match(tq[0],/NOT EXISTS\(SELECT 1 FROM sales_memberships v_m/,'visibility rule applied');
+ assert.deepEqual(tq[1],[W,7]);assert.match(tq[0],/t\.assignee_id=\$2 AND t\.status<>'done'/);assert.match(tq[0],/interval '14 days' AND now\(\)\+interval '90 days'/);assert.match(tq[0],/NOT \(EXISTS\(SELECT 1 FROM sales_memberships v_m/,'visibility rule applied');
  assert.match(iq[0],/t\.kind IN \('call','meeting'\)/);assert.match(iq[0],/t\.created_by=\$2 OR EXISTS\(SELECT 1 FROM sales_opportunities o/);
  // HEAD: headers only.
  r=res();await feed.handle({method:'HEAD',headers:{},query:{calendar:token}},r,{getStore:()=>store,secret:K,env:{},now});assert.equal(r.code,200);assert.ok(r.ended);assert.equal(r.body,undefined);

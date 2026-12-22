@@ -65,7 +65,7 @@ function settingsPanel(){
    for(const k of ['response','resolution']){const i=E('input');i.type='number';i.min='1';i.max=String(S.MAX_HOURS);i.step='1';i.inputMode='numeric';i.value=String(s[p][k]);i.disabled=!edit;
     i.setAttribute('aria-label',(k==='response'?'Prima risposta':'Risoluzione')+' in ore, priorità '+S.PRIORITY_LABEL[p]);inputs[p][k]=i;const td=E('td');td.append(i);tr.append(td)}
    table.append(tr)}
-  const biz=E('label',undefined,'crm-sla-business'),cb=E('input');cb.type='checkbox';cb.checked=s.business;cb.disabled=!edit;biz.append(cb,document.createTextNode(' Solo orario lavorativo (lun-ven 09-18, ora di Roma; le festività non sono escluse)'));
+  const biz=E('label',undefined,'crm-sla-business'),cb=E('input');cb.type='checkbox';cb.checked=s.business;cb.disabled=!edit;biz.append(cb,document.createTextNode(window.RadixCrmDates?.local?.()?' Solo orario lavorativo (lun-ven 09-18, ora locale; le festività non sono escluse)':' Solo orario lavorativo (lun-ven 09-18, ora di Roma; le festività non sono escluse)'));
   body.append(table,biz);
   if(!edit){body.append(E('p',canEdit()?'Impostazioni non lette: riprova più tardi.':'Solo owner e admin possono modificare le scadenze.','muted'));return}
   const read=()=>{const out={business:cb.checked};for(const p of S.PRIORITIES)out[p]={response:Number(inputs[p].response.value),resolution:Number(inputs[p].resolution.value)};return out};

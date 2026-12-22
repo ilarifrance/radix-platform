@@ -122,7 +122,7 @@ else{
   homeCollect:['close-overdue Chiude ieri: Chiusura prevista il 24 ott, ancora aperta (1 giorno fa).','close-soon Chiude oggi: Chiude il 25 ott (oggi) e non ha attività aperte.',
    'task-due Ieri sera: Scaduta da 1 giorno, assegnata a te.','task-due Stanotte: Scaduta oggi, assegnata a te.','task-due Stasera: In scadenza oggi, assegnata a te.'],
   tasksRel:['Oggi','Oggi','Oggi','Domani'],
-  tasksGroups:{today:['t2','t3'],due:['t1','t2','t3']},
+  tasksGroups:{today:['t2','t3'],due:['t1']},
   listAgo:'25/10/2025',
   listCells:['25/10/2026, 00:30','25/10/2026','00:30'],
   dates:['2026-10-25 0 25/10/2026 00:30 00:30 2026-10-24T22:00:00.000Z 2026-10-25T23:00:00.000Z','2026-10-25 0 25/10/2026 01:30 01:30 2026-10-24T22:00:00.000Z 2026-10-25T23:00:00.000Z',
@@ -146,7 +146,7 @@ else{
    ['sales/crm-today.js',['hm']],['sales/crm-home-core.js',['localDay','midnight']],['sales/tasks-view.js',['DAY','hm','rel']],['sales/crm-list-core.js',['ago']]]){
    const s=read(f);for(const n of names){const line=s.split('\n').find(l=>new RegExp('^(const|function) '+n+'\\b').test(l));assert.ok(line,n+' in '+f);assert.ok(!local.test(line),f+' '+n+' uses the browser zone')}}
   for(const f of ['sales/crm-today.js','sales/crm-calendars.js','sales/crm-list.js','sales/crm-record.js','sales/crm-campaigns.js','sales/contacts-view.js','sales/dashboard-view.js','sales/tasks-view.js'])
-   for(const l of read(f).split('\n'))if(/toLocale(Date|Time)?String\('it-IT',\{[^}]*(hour|day|weekday)/.test(l))assert.match(l,/toLocale(Date|Time)?String\('it-IT',\{[^}]*timeZone:'Europe\/Rome'/,f+': '+l.slice(0,120));
+   for(const l of read(f).split('\n'))if(/toLocale(Date|Time)?String\('it-IT',\{[^}]*(hour|day|weekday)/.test(l))assert.match(l,/toLocale(Date|Time)?String\('it-IT',\{[^}]*timeZone:('Europe\/Rome'|\(globalThis\.RadixCrmDates\?globalThis\.RadixCrmDates\.zone\(\):'Europe\/Rome'\))/,f+': '+l.slice(0,120));// the zone of RadixCrmDates: ora italiana, or the device's zone on Sales Orbis
   const html=read('radix-sales.html'),i=s=>html.indexOf('src="'+s+'"');
   for(const f of ['sales/tasks-view.js','sales/crm-calendars.js','sales/crm-today-core.js','sales/crm-today.js','sales/crm-list-core.js','sales/crm-list.js','sales/crm-sheet-core.js','sales/crm-sheet.js','sales/crm-home-core.js'])
    assert.ok(i('sales/crm-dates-core.js')>0&&i('sales/crm-dates-core.js')<i(f),'crm-dates-core.js loads before '+f);

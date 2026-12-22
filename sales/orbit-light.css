@@ -112,3 +112,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 /* tablet and phone: the hero is taller (rail under the page) or narrower, the fade follows the globe */
 @media (max-width:1180px){:root{--so-fade-0:620px;--so-fade-1:1000px}}
 @media (max-width:640px){:root{--so-fade-0:560px;--so-fade-1:900px}.so-layout{padding-top:10px}}
+/* Sales Orbis: the Home has the same top bar as the CRM page (sales/orbit-topbar.js). */
+html.so-tb .app #main .topbar{justify-content:flex-start;gap:12px}
+html.so-tb .app #main .search{flex:1 1 280px;max-width:440px;min-width:0;height:36px}
+html.so-tb .app #main .search>span,html.so-tb .app #main .search kbd,html.so-tb .app #main .connection,html.so-tb .app #main .top-end>a{display:none}
+html.so-tb .app #main .top-end{margin-left:auto}
+html.so-tb .so-ws-label{color:var(--crm-muted);font-size:13px}
+html.so-tb .tb-add-menu a{display:block;min-height:36px;padding:8px 10px;border-radius:8px;color:inherit;font-size:14px;text-decoration:none;box-sizing:border-box}
+html.so-tb .tb-add-menu a:hover,html.so-tb .tb-add-menu a:focus-visible{background:var(--crm-accent-soft,rgba(109,40,217,.1));outline:none}
+html.so-tb .app #main .top-end .so-ws-label{order:-2}
+html.so-tb .app #main .top-end #workspace{order:-1}

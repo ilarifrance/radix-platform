@@ -30,7 +30,7 @@ function forecast(opportunities,stages){
 function closings(opportunities,stages,now){
   const byId=new Map((stages||[]).filter(Boolean).map(s=>[s.id,s]));
   const prob=v=>{if(v==null||v==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:null};
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome'}).format(now instanceof Date?now:new Date(now??Date.now()));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:(globalThis.RadixCrmDates?globalThis.RadixCrmDates.zone():'Europe/Rome')}).format(now instanceof Date?now:new Date(now??Date.now()));
   const ym=today.slice(0,7),months=[ym];for(let i=1;i<3;i++){const [y,m]=months[i-1].split('-').map(Number);months.push(m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0'))}
   const b=()=>({count:0,total:0,weighted:0});const r={overdue:b(),months:months.map(month=>({month,...b()})),later:b(),undated:b()};
   for(const o of opportunities||[]){if(!isOpen(o))continue;const v=Number(o.amount_cents)||0,p=prob(o.probability)??prob(byId.get(o.stage_id)?.probability)??0;
@@ -108,7 +108,7 @@ const MN=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic
 
 function ensure(){if(!nav.querySelector('a[href="#analytics"]')){const a=E('a','Analisi');a.href='#analytics';const c=nav.querySelector('a[href="#calendar"]')||nav.querySelector('a[href="#tasks"]');c?c.after(a):nav.append(a)}
   if((location.hash||'')!=='#analytics'){document.getElementById('analytics')?.remove();return null}
-  let s=document.getElementById('analytics');if(!s||s.parentNode!==content){s=E('section',undefined,'panel an-section');s.id='analytics';const r=E('div',undefined,'row');r.append(E('h2','Analisi commerciale'));s.append(r);content.append(s)}
+  let s=document.getElementById('analytics');if(!s||s.parentNode!==content){s=E('section',undefined,'panel an-section');s.id='analytics';s.dataset.rxPending='1';const r=E('div',undefined,'row');r.append(E('h2','Analisi commerciale'));s.append(r);content.append(s)}
   content.querySelectorAll(':scope>section.rx-view').forEach(x=>{if(x!==s)x.classList.remove('rx-view')});s.classList.add('rx-view');document.documentElement.classList.add('rx-has-view');return s}
 
 const panel=(t,cls,sub)=>{const p=E('section',undefined,'an-panel '+(cls||''));p.append(E('h4',t,'an-ptitle'));if(sub)p.append(E('p',sub,'an-sub'));return p};
@@ -179,7 +179,7 @@ function build(d,redraw){const C=A(),range=currentRange(),a=C.analyze(d,range,Da
   const totStage=a.stages.reduce((s,x)=>s+x.value,0);
   const p1=panel('Pipeline per fase','an-stages','Valore aperto in ogni fase, con quota e numero di trattative');
   p1.append(hbars({label:'Valore aperto per fase',yTitle:'Fase',xTitle:'Valore aperto (€)',rows:a.stages.map((s,j)=>({label:s.title,bars:[{segs:[{v:s.value,c:STAGE_TONES[j%5]}],text:eur(s.value)+' · '+pct(s.value,totStage)+'%'}]})),full:eurFull,empty:'Nessun valore aperto nel periodo.',take:T.stages(a,eur)}));
-  const late2=a.stages.slice(-2);if(totStage&&late2.length===2)p1.append(E('p','Nelle ultime due fasi ('+late2.map(s=>s.title.toLowerCase()).join(' e ')+'): '+pct(late2[0].value+late2[1].value,totStage)+'% del valore, '+(late2[0].count+late2[1].count)+' trattative.','an-note'));
+  const late2=a.stages.slice(-2);if(totStage&&late2.length===2)p1.append(E('p','Nelle ultime due fasi ('+late2.map(s=>s.title).join(', ')+'): '+pct(late2[0].value+late2[1].value,totStage)+'% del valore, '+(late2[0].count+late2[1].count)+' trattative.','an-note'));
   const p2=panel('Pipeline per mese di chiusura','an-bars','Valore aperto per mese, diviso per fase');
   p2.append(hbars({label:'Valore aperto per mese di chiusura prevista e fase',yTitle:'Mese di chiusura',xTitle:'Valore aperto (€)',rows:a.months.map(m=>({label:MNL(m.month),bars:[{segs:m.byStage.map((v,j)=>({v,c:STAGE_TONES[j%5],name:a.stageTitles[j]})),text:m.total?eur(m.total):DASH}]})),full:eurFull,legend:a.stageTitles.map((t,j)=>[t,STAGE_TONES[j%5]]),empty:'Nessuna chiusura prevista nel periodo.',take:T.months(a,eur)}));
   g1.append(p1,p2);sp.append(g1);
@@ -223,8 +223,8 @@ function build(d,redraw){const C=A(),range=currentRange(),a=C.analyze(d,range,Da
   /* Previsioni */
   const sf=section('Previsioni','Da oggi in avanti, su tutte le trattative aperte e sullo storico: non cambiano con il periodo.','an-sec-fc');
   const fp=panel('Previsione','an-forecast','Tutte le trattative aperte pesate per probabilità (dell’opportunità o, se assente, della fase)');const fl=(x,y)=>line(fp,x,y);
-  fl('Previsione ponderata',fc.open.withProbability?eur(fc.open.weighted):DASH);fl('Pipeline aperta',fc.open.count?eur(fc.open.total)+' · '+fc.open.count+' opp.':DASH);
-  fl('Aperte senza probabilità',fc.open.withoutProbability+(fc.open.count?' su '+fc.open.count:''));if(fc.open.withoutProbability)fp.append(E('p','Escluse dalla previsione: imposta la probabilità sull’opportunità o sulla fase.','an-note'));
+  fl('Previsione ponderata',fc.open.withProbability?eur(fc.open.weighted):DASH);fl('Pipeline aperta',fc.open.count?eur(fc.open.total)+' · '+fc.open.count+(fc.open.count===1?' aperta':' aperte'):DASH);
+  fl('Aperte senza probabilità',fc.open.withoutProbability+(fc.open.count?' / '+fc.open.count:''));if(fc.open.withoutProbability)fp.append(E('p','Escluse dalla previsione: imposta la probabilità sull’opportunità o sulla fase.','an-note'));
   fl('Vinte (tutto lo storico)',fc.won.count+' · '+eur(fc.won.total));fl('Perse (tutto lo storico)',fc.lost.count+' · '+eur(fc.lost.total));
   if(fc.closed)fl('Tasso di vittoria (tutto lo storico)',pct(fc.won.count,fc.closed)+'% ('+fc.won.count+' su '+fc.closed+' chiuse)');else fp.append(E('p','Nessuna trattativa chiusa (vinta o persa): tasso di vittoria non calcolabile.','an-note'));
   const cl=closings(all,d.stages,Date.now()),mon=m=>MN[Number(m.slice(5))-1]+' '+m.slice(0,4);
@@ -262,7 +262,9 @@ function simPanel(all){const b=simBaseline(all,Date.now());
   const hl=E('label');const hz=E('select');hz.name='months';for(const m of [3,6,12]){const o=E('option',m+' mesi');o.value=String(m);hz.append(o)}hz.value=String(simEdits.months||6);hl.append(E('span','Orizzonte'),hz,E('small','Pipeline aperta: '+eur(b.openTotal)+' su '+b.openCount+' opp.'));form.append(hl);
   const out=E('div',undefined,'an-sim-out');p.append(form,out);
   const draw=()=>{const val=k=>inputs[k].value===''?null:Number(inputs[k].value);const miss=fields.filter(f=>val(f[0])==null).map(f=>f[1].replace(/ \(.*\)$/,'').toLowerCase());out.replaceChildren();
-    if(miss.length){out.append(E('p','Per simulare inserisci: '+miss.join(', ')+'.','an-note'));return}
+    // In English each missing field is translated first, so the whole sentence matches the dictionary (lib/radix-i18n.js).
+    const tr=x=>window.RadixI18n&&window.RadixI18n.en?window.RadixI18n.t(x):x;
+    if(miss.length){out.append(E('p','Per simulare inserisci: '+miss.map(tr).join(', ')+'.','an-note'));return}
     const r=simulate({openTotal:b.openTotal,winRate:val('winRate'),avgDeal:val('avgDeal')*100,newPerMonth:val('newPerMonth'),cycleMonths:val('cycleMonths'),months:Number(hz.value)});
     const line=(a,c)=>{const x=E('p',undefined,'an-line');x.append(E('span',a),E('b',c));out.append(x)};
     line('Incasso simulato in '+r.months+' mesi',eur(r.total));line('Dalla pipeline aperta',eur(r.fromPipeline));line('Da nuove opportunità',eur(r.fromNew)+(r.deals?' · circa '+r.deals.toLocaleString('it-IT')+' contratti':''));
@@ -284,7 +286,7 @@ async function emailPanel(main){const api=window.RadixSalesApp?.api;if(!api||!ma
 let busy=false;
 // The shared loader failed with a workspace set: say so (and why) instead of leaving the section empty.
 function dataError(sec){sec.querySelector(':scope>.crm-data-error')?.remove();const why=window.RadixCrmData?.lastError;const p=E('p','I dati del CRM non sono disponibili'+(why?' · '+why:'')+'. Premi «Aggiorna» in alto o ricarica la pagina.','notice crm-data-error');p.setAttribute('role','alert');sec.append(p)}
-async function render(){const s=ensure();if(!s)return;const d=await window.RadixCrmData?.load();if(!s.isConnected)return;if(!d){if(window.RadixCrmData?.workspace?.())dataError(s);return}s.querySelector(':scope>.crm-data-error')?.remove();busy=true;const draw=focus=>{if(!s.isConnected)return;busy=true;s.querySelector(':scope>.an')?.remove();s.append(build(d,draw));emailPanel(s.querySelector(':scope>.an .an-sec-att'));if(focus)s.querySelector(':scope>.an '+focus)?.focus();requestAnimationFrame(()=>{busy=false})};s.querySelector(':scope>.an')?.remove();s.append(build(d,draw));emailPanel(s.querySelector(':scope>.an .an-sec-att'));requestAnimationFrame(()=>{busy=false;if(!s.isConnected)later()})}
+async function render(){const s=ensure();if(!s)return;const d=await window.RadixCrmData?.load();if(!s.isConnected)return;if(!d){if(window.RadixCrmData?.workspace?.())dataError(s);delete s.dataset.rxPending;return}s.querySelector(':scope>.crm-data-error')?.remove();busy=true;const draw=focus=>{if(!s.isConnected)return;busy=true;s.querySelector(':scope>.an')?.remove();s.append(build(d,draw));emailPanel(s.querySelector(':scope>.an .an-sec-att'));if(focus)s.querySelector(':scope>.an '+focus)?.focus();requestAnimationFrame(()=>{busy=false})};s.querySelector(':scope>.an')?.remove();s.append(build(d,draw));delete s.dataset.rxPending;emailPanel(s.querySelector(':scope>.an .an-sec-att'));requestAnimationFrame(()=>{busy=false;if(!s.isConnected)later()})}
 let q=false;const later=()=>{if(busy||q)return;q=true;setTimeout(()=>{q=false;render()},60)};
 new MutationObserver(m=>{if(m.some(r=>(r.type==='attributes'&&r.target.parentElement===content)||![...r.addedNodes,...r.removedNodes].every(n=>n.nodeType===1&&/\b(pv|cx|tv|cal|an)\b/.test(n.className||''))))later()}).observe(content,{childList:true});
 new MutationObserver(later).observe(nav,{childList:true});addEventListener('hashchange',later);later();

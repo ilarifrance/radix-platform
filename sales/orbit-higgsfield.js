@@ -8,7 +8,9 @@ function reset(){state.searchCatalog=[];state.searchReady=false;state.searchComp
 const fail=message=>document.dispatchEvent(new CustomEvent('radix:crm-error',{detail:message}));
 async function load(){const generation=++state.generation;reset();$('connection').textContent='Caricamento';$('notice').textContent='Lettura dati dal CRM...';
 try{const [opps,tasks,companies,contacts]=await Promise.all([readPages('opportunities',generation),readPages('tasks',generation),readPages('companies',generation),readPages('contacts',generation)]);if(generation!==state.generation||!opps||!tasks||!companies||!contacts)return;
-state.searchCatalog=[...companies.rows.map(x=>({name:x.name||'Azienda senza nome',type:'Azienda',path:'/radix-sales.html#companies'})),...contacts.rows.map(x=>({name:x.name||'Contatto senza nome',type:'Contatto',path:'/radix-sales.html#contacts'})),...opps.rows.map(x=>({name:x.title||'Opportunità senza titolo',type:'Opportunità',path:'/radix-sales.html#opportunities'}))];state.searchComplete=opps.complete&&companies.complete&&contacts.complete;state.searchReady=true;renderSearch();
+const solo=!!window.RadixCrmProduct?.here?.(),deep=(e,x)=>solo&&x.id?'/crm?open='+e+':'+encodeURIComponent(x.id)+'#'+e:'/radix-sales.html#'+e,firm=new Map(companies.rows.map(x=>[x.id,x.name||'']));
+// Each result opens its own record (Sales Orbis); the company next to a contact tells homonyms apart.
+state.searchCatalog=[...companies.rows.map(x=>({name:x.name||'Azienda senza nome',type:'Azienda',path:deep('companies',x)})),...contacts.rows.map(x=>({name:x.name||'Contatto senza nome',type:'Contatto',of:firm.get(x.company_id)||'',path:deep('contacts',x)})),...opps.rows.map(x=>({name:x.title||'Opportunità senza titolo',type:'Opportunità',path:solo?'/sales-pipeline-premium.html':'/radix-sales.html#opportunities'}))];state.searchComplete=opps.complete&&companies.complete&&contacts.complete;state.searchReady=true;renderSearch();
 $('connection').textContent='CRM collegato';$('notice').textContent=opps.complete&&tasks.complete?'Dati aggiornati dal CRM':'Dati aggiornati dal CRM · Risultati parziali: altre pagine potrebbero essere presenti';
 }catch(err){if(generation!==state.generation)return;$('connection').textContent='Accesso richiesto';$('notice').textContent=err.message;fail(err.message)}}
 // The workspace last chosen in the CRM (radix.workspace, see sales.js), so every Sales page opens the same one.
@@ -22,7 +24,7 @@ function renderSearch(){
  if(!state.searchReady){root.append(E('p','Accedi e seleziona un workspace per cercare nei dati CRM.','crm-search-hint'));return}
  const rows=state.searchCatalog.filter(x=>x.name.toLocaleLowerCase('it').includes(q)).slice(0,9);
  const header=E('div',rows.length+' risultati'+(state.searchComplete?'':' · archivio parziale'),'crm-search-caption');root.append(header);
- for(const r of rows){const link=E('a',undefined,'crm-search-result');link.href=r.path;link.append(E('b',r.name),E('small',r.type+' · apri nel CRM'));root.append(link)}
+ for(const r of rows){const link=E('a',undefined,'crm-search-result');link.href=r.path;link.append(E('b',r.name));if(r.of){const w=E('small',r.of,'crm-search-of');w.setAttribute('data-i18n-skip','');link.append(w)}link.append(E('small',r.type+' · apri nel CRM'));root.append(link)}
  if(!rows.length)root.append(E('p','Nessun elemento trovato nelle pagine caricate.','crm-search-hint'));
 }
 function go(value){const q=value.trim().toLocaleLowerCase('it');if(/lead|prospect|target|import/.test(q))location.assign('/lead-intelligence.html');else if(/contatt/.test(q))location.assign('/radix-sales.html#contacts');else if(/aziend/.test(q))location.assign('/radix-sales.html#companies');else if(/attivit|task|agenda/.test(q))location.assign('/radix-sales.html#tasks');else location.assign('/sales-pipeline-premium.html')}
